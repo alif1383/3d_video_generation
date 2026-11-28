@@ -18,7 +18,7 @@ Load this skill whenever adding or regenerating narration or character dialogue 
 Check `doctor --json` (`voice.voiceClonerInstalled` and `voice.geminiApiKeyConfigured`):
 
 ### Option A — Local Offline Voice Cloning (`voice-clone`, Recommended & $0 Unlimited)
-- Uses the co-located `voice_cloner` installation inside `<runtimeDir>/voice_cloner` (installed via `skills/frame-gen-setup/SKILL.md`: `studio-cli.mjs voice-clone setup --repo <github-url>`).
+- Uses the co-located `voice_cloner` installation inside `<runtimeDir>/voice_cloner` (installed in one command via `skills/frame-gen-setup/SKILL.md`: `studio-cli.mjs voice-clone setup`, which clones `https://github.com/alif1383/voice_cloner.git` automatically).
 - **Chatterbox Turbo (`--variant turbo`)**: Fast, expressive, supports inline paralinguistic tags (`[laugh]`, `[chuckle]`, `[sigh]`, `[gasp]`, `[cough]`, `[snort]`, `[shush]`, `[clear throat]`).
 - **Chatterbox Original (`--variant original`)**: Full acting intensity sliders (`--exaggeration 0.0-2.0`, `--cfg-weight 0.0-1.0`).
 - Clones all project dialogue lines in **one single GPU model load** (strictly never run concurrently with ComfyUI Wan 2.2!):

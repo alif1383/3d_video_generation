@@ -257,7 +257,7 @@ export async function runStudioDoctor(
   }
   if (!vcResolved.exists && !geminiApiKeyConfigured) {
     nextSteps.push(
-      '(Optional voices) voice-clone setup --repo <github-url>  OR set GEMINI_API_KEY in .env',
+      '(Optional voices) voice-clone setup (clones https://github.com/alif1383/voice_cloner.git into runtime) OR set GEMINI_API_KEY in .env',
     );
   }
 

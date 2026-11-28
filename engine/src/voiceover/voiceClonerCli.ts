@@ -30,6 +30,8 @@ import { parseWavMetadata } from './wavUtils.js';
 /* Constants & Types                                                          */
 /* -------------------------------------------------------------------------- */
 
+export const DEFAULT_VOICE_CLONER_REPO_URL = 'https://github.com/alif1383/voice_cloner.git';
+
 export type VoiceClonerVariant = 'turbo' | 'original';
 
 export type VoiceClonerDevice = 'auto' | 'cuda' | 'rocm' | 'mps' | 'cpu';
@@ -758,7 +760,7 @@ export async function runVoiceClonerDoctor(
       stdout: '',
       stderr:
         `voice-cloner executable not found at "${resolved.binaryPath}". ` +
-        'Run `studio voice-clone setup --repo <github-url>` (installs inside Frame-Gen runtime) or set VOICE_CLONER_BIN / VOICE_CLONER_ROOT.',
+        `Run \`studio voice-clone setup\` (clones ${DEFAULT_VOICE_CLONER_REPO_URL} into Frame-Gen runtime) or set VOICE_CLONER_BIN / VOICE_CLONER_ROOT.`,
       durationMs: 0,
     };
   }
@@ -838,7 +840,8 @@ export async function setupVoiceCloner(
     options.repoUrl?.trim() ||
     options.env?.VOICE_CLONER_REPO_URL?.trim() ||
     process.env.VOICE_CLONER_REPO_URL?.trim() ||
-    userCfg.voiceClonerRepoUrl;
+    userCfg.voiceClonerRepoUrl ||
+    DEFAULT_VOICE_CLONER_REPO_URL;
 
   let sourceMethod: SetupVoiceClonerResult['sourceMethod'] = 'existing';
   const hasCheckout =
@@ -1064,7 +1067,7 @@ export async function cloneVoicesWithCli(
   if (!options.execRunner && !resolved.exists) {
     throw new Error(
       `voice-cloner executable not found at "${resolved.binaryPath}". ` +
-        'Run `studio voice-clone setup --repo <github-url>` (installs inside Frame-Gen runtime) or set VOICE_CLONER_BIN / VOICE_CLONER_ROOT.',
+        `Run \`studio voice-clone setup\` (clones ${DEFAULT_VOICE_CLONER_REPO_URL} into Frame-Gen runtime) or set VOICE_CLONER_BIN / VOICE_CLONER_ROOT.`,
     );
   }
 

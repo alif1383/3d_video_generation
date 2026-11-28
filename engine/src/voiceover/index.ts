@@ -123,6 +123,7 @@ export {
   buildVoiceClonerDoctorArgs,
   cloneProjectVoiceovers,
   cloneVoicesWithCli,
+  DEFAULT_VOICE_CLONER_REPO_URL,
   parseVoiceClonerDoctorOutput,
   resolveDefaultVoiceClonerDir,
   resolveVoiceClonerBin,

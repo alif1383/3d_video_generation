@@ -78,11 +78,11 @@ The agent follows `skills/frame-gen-setup/SKILL.md` automatically:
 
 ## Optional Add-On: Local Offline Voice Cloning (`voice_cloner`)
 
-Clone expressive character voices (Chatterbox Turbo with `[laugh]`, `[chuckle]`, `[sigh]`, `[gasp]` + Chatterbox Original) locally on your GPU for **$0**—installed directly **inside Frame-Gen Studio's runtime directory** (`<runtimeDir>/voice_cloner`):
+Clone expressive character voices (Chatterbox Turbo with `[laugh]`, `[chuckle]`, `[sigh]`, `[gasp]` + Chatterbox Original) locally on your GPU for **$0**—automatically cloned from [`alif1383/voice_cloner`](https://github.com/alif1383/voice_cloner) and installed directly **inside Frame-Gen Studio's runtime directory** (`<runtimeDir>/voice_cloner`):
 
 ```bash
-# Clone from GitHub & set up automatically inside <runtimeDir>/voice_cloner (works with or without Git!):
-agy-node scripts/studio-cli.mjs voice-clone setup --repo "https://github.com/<OWNER>/voice_cloner.git"
+# 1-command install (clones https://github.com/alif1383/voice_cloner.git into <runtimeDir>/voice_cloner — works with or without Git!):
+agy-node scripts/studio-cli.mjs voice-clone setup
 
 # Verify GPU compute & round-trip diagnostics:
 agy-node scripts/studio-cli.mjs voice-clone doctor --json

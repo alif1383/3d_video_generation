@@ -18,6 +18,7 @@ import {
 } from '../../src/videogen/runtimeManager.js';
 import {
   buildGitHubArchiveZipUrl,
+  DEFAULT_VOICE_CLONER_REPO_URL,
   resolveVoiceClonerBin,
   setupVoiceCloner,
 } from '../../src/voiceover/voiceClonerCli.js';
@@ -97,9 +98,10 @@ describe('userConfig — dynamic cross-platform config persistence', () => {
 });
 
 describe('voiceClonerCli — GitHub setup & dynamic resolution inside Frame-Gen runtime', () => {
-  it('builds GitHub zipball archive URLs for zero-git fallback', () => {
-    expect(buildGitHubArchiveZipUrl('https://github.com/example/voice_cloner.git')).toBe(
-      'https://github.com/example/voice_cloner/archive/refs/heads/main.zip',
+  it('defaults to https://github.com/alif1383/voice_cloner.git and builds GitHub zipball archive URLs for zero-git fallback', () => {
+    expect(DEFAULT_VOICE_CLONER_REPO_URL).toBe('https://github.com/alif1383/voice_cloner.git');
+    expect(buildGitHubArchiveZipUrl(DEFAULT_VOICE_CLONER_REPO_URL)).toBe(
+      'https://github.com/alif1383/voice_cloner/archive/refs/heads/main.zip',
     );
     expect(buildGitHubArchiveZipUrl('https://github.com/example/voice_cloner/', 'dev')).toBe(
       'https://github.com/example/voice_cloner/archive/refs/heads/dev.zip',
