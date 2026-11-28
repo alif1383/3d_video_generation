@@ -1,0 +1,14 @@
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*
+engine/node_modules/
+engine/.runtime/
+engine/.voiceover-cache/
+engine/exports/*.mp4
+engine/exports/*.wav
+engine/projects/*/.videogen/
+engine/projects/*/.lipsync/
+engine/projects/*/.framegen/
+engine/projects/*/.render/

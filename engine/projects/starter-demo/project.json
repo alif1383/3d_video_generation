@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "starter-demo",
+  "title": "Frame-Gen Studio Starter Demo",
+  "description": "Minimal zero-asset procedural starter template verifying WebCodecs 1080p MP4 export, theme rendering, and procedural WebAudio with zero model downloads required.",
+  "theme": "cinema-clean",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "shots": [
+    {
+      "id": "intro-title",
+      "label": "Opening Title Card",
+      "type": "title_card",
+      "title": "FRAME-GEN STUDIO",
+      "subtitle": "Standalone Local-GPU Video Engine Ready",
+      "durationSec": 3,
+      "hud": {
+        "enabled": false,
+        "style": "none"
+      }
+    }
+  ],
+  "audioTracks": [
+    {
+      "id": "starter_drone",
+      "type": "procedural",
+      "role": "bgm",
+      "cue": "cinematic-drone",
+      "startSec": 0,
+      "durationSec": 3,
+      "gain": 0.14,
+      "fadeInSec": 0.3,
+      "fadeOutSec": 0.6
+    }
+  ],
+  "subtitles": [],
+  "defaultLipSync": {
+    "enabled": false,
+    "backend": "latentsync"
+  }
+}

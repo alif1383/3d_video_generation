@@ -1,0 +1,14 @@
+{
+  "name": "frame-gen-studio",
+  "displayName": "Frame-Gen Studio",
+  "version": "1.0.0",
+  "description": "Standalone local-GPU cinema & 3D animation studio: turns prompts or reference photos into smooth 30-60 FPS 1080p MP4 videos using Gate-0 hero staging, local Wan 2.2 14B T2V/I2V/FLF2V/S2V diffusion, Vulkan RIFE frame interpolation, 2x Real-ESRGAN upscaling, local Chatterbox voice cloning, and CC0/procedural Foley & BGM — runnable without global Node.js or Git.",
+  "logo": "assets/logo.svg",
+  "author": "Frame-Gen Studio",
+  "repository": "https://github.com/alif1383/3d_video_generation",
+  "suggestedPrompts": [
+    "Set up Frame-Gen Studio on my machine (check my GPU, disk space, and install the right tier)",
+    "Create a 30-second 3D Pixar-style animated short about a golden puppy chasing a firefly at sunset — show me the hero stills first before rendering",
+    "Create a 15-second photorealistic rainy cyberpunk alley dialogue scene with cloned character voices and synced Foley, starting with a fast Stage 1 draft"
+  ]
+}

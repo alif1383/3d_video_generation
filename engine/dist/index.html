@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Frame-Gen Studio — Live Vulkan RIFE &amp; Multi-Theme Compositor</title>
+    <script type="module" crossorigin src="/assets/index-BnWgVY3f.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-Dw6A1hWe.css">
+  </head>
+  <body>
+    <a href="#studio-title" class="skip-link visually-hidden">Skip to video preview stage</a>
+
+    <div class="studio-shell">
+      <header class="studio-header">
+        <div class="header-brand">
+          <span class="brand-mark" aria-hidden="true">FG</span>
+          <div class="brand-copy">
+            <span class="brand-name">FRAME-GEN STUDIO</span>
+            <span class="brand-tag">Vulkan RIFE · WebCodecs MP4</span>
+          </div>
+        </div>
+
+        <div class="header-project">
+          <label for="project-select" class="field-inline-label">Project</label>
+          <select id="project-select" class="studio-select">
+            <option value="vice-sunset-chase">Vice Sunset — Causeway Pursuit</option>
+          </select>
+        </div>
+
+        <nav class="header-modes" aria-label="Viewport comparison modes">
+          <div class="segmented-group">
+            <button type="button" id="mode-single-btn" class="mode-btn is-active" aria-pressed="true">
+              Single <kbd>S</kbd>
+            </button>
+            <button type="button" id="mode-quad-btn" class="mode-btn" aria-pressed="false">
+              2&times;2 Quad <kbd>Q</kbd>
+            </button>
+            <button type="button" id="mode-ab-btn" class="mode-btn" aria-pressed="false">
+              A/B Wipe <kbd>B</kbd>
+            </button>
+          </div>
+          <button
+            type="button"
+            id="slicer-inspector-btn"
+            class="toggle-chip"
+            aria-pressed="false"
+          >
+            Slicer Grid <kbd>G</kbd>
+          </button>
+        </nav>
+
+        <div class="header-actions">
+          <button
+            type="button"
+            id="shortcuts-btn"
+            class="ghost-btn"
+            command="show-modal"
+            commandfor="shortcuts-dialog"
+          >
+            Shortcuts <kbd>?</kbd>
+          </button>
+        </div>
+      </header>
+
+      <main class="studio-main">
+        <div class="stage-topbar">
+          <div class="stage-heading-wrap">
+            <h1 id="studio-title" class="stage-title" tabindex="-1">Loading Project…</h1>
+            <span id="active-shot-pill" class="meta-pill">Shot: —</span>
+            <span id="gpu-status-pill" class="meta-pill meta-pill--accent">GPU: Detecting…</span>
+          </div>
+
+          <div
+            id="variant-hotkey-bar"
+            class="hotkey-bar"
+            role="group"
+            aria-label="Quick variant switcher"
+          ></div>
+        </div>
+
+        <div id="error-banner" class="error-banner" role="alert" hidden></div>
+
+        <div class="viewport-frame">
+          <canvas
+            id="studio-canvas"
+            class="studio-canvas"
+            width="1280"
+            height="720"
+            aria-label="Frame-Gen Studio live video preview canvas"
+          ></canvas>
+
+          <div id="stage-overlay" class="stage-overlay" aria-busy="true">
+            <div class="overlay-card">
+              <div class="spinner" aria-hidden="true"></div>
+              <p id="stage-overlay-text" class="overlay-text">Initializing Frame-Gen Studio…</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Contextual A/B Split-Wipe Controls -->
+        <section id="ab-controls-panel" class="context-bar" hidden>
+          <div class="context-field">
+            <label for="ab-select-a">Left (A)</label>
+            <select id="ab-select-a" class="studio-select"></select>
+          </div>
+
+          <div class="context-slider-field">
+            <div class="slider-header">
+              <label for="ab-wipe-slider">Split Wipe</label>
+              <output id="ab-wipe-value" for="ab-wipe-slider" class="mono-value">50%</output>
+            </div>
+            <input
+              type="range"
+              id="ab-wipe-slider"
+              class="studio-range"
+              min="0"
+              max="100"
+              step="0.5"
+              value="50"
+            />
+          </div>
+
+          <div class="context-field">
+            <label for="ab-select-b">Right (B)</label>
+            <select id="ab-select-b" class="studio-select"></select>
+          </div>
+        </section>
+
+        <!-- Contextual 2x2 Quad Slot Controls -->
+        <section id="quad-controls-panel" class="context-bar context-bar--quad" hidden>
+          <div class="context-field">
+            <label for="quad-slot-0">Top-Left (1)</label>
+            <select id="quad-slot-0" class="studio-select"></select>
+          </div>
+          <div class="context-field">
+            <label for="quad-slot-1">Top-Right (2)</label>
+            <select id="quad-slot-1" class="studio-select"></select>
+          </div>
+          <div class="context-field">
+            <label for="quad-slot-2">Bottom-Left (3)</label>
+            <select id="quad-slot-2" class="studio-select"></select>
+          </div>
+          <div class="context-field">
+            <label for="quad-slot-3">Bottom-Right (4)</label>
+            <select id="quad-slot-3" class="studio-select"></select>
+          </div>
+        </section>
+
+        <!-- Contextual Slicer Green-Grid Inspector Bar -->
+        <section id="slicer-controls-panel" class="context-bar context-bar--slicer" hidden>
+          <div class="context-field">
+            <label for="slicer-shot-select">Contact Sheet</label>
+            <select id="slicer-shot-select" class="studio-select"></select>
+          </div>
+          <p id="slicer-summary-readout" class="slicer-summary">
+            Green rectangles show auto-detected cells, outer margins, and NCC alignment shifts.
+          </p>
+        </section>
+
+        <!-- Playback Transport & Timeline Scrub Bar -->
+        <section class="transport-bar">
+          <div class="transport-buttons">
+            <button type="button" id="play-pause-btn" class="primary-btn" aria-pressed="false">
+              Play
+            </button>
+            <button type="button" id="restart-btn" class="icon-btn" aria-label="Restart from beginning">
+              &#x23EE;
+            </button>
+            <button type="button" id="step-back-btn" class="icon-btn" aria-label="Step back one frame">
+              &#x25C0;
+            </button>
+            <button type="button" id="step-fwd-btn" class="icon-btn" aria-label="Step forward one frame">
+              &#x25B6;
+            </button>
+          </div>
+
+          <output id="timecode-output" class="timecode-readout">00:00.00 / 00:00.00</output>
+
+          <div class="timeline-wrap">
+            <label for="timeline-scrub" class="visually-hidden">Timeline scrub position</label>
+            <div id="timeline-shot-markers" class="timeline-markers" aria-hidden="true"></div>
+            <input
+              type="range"
+              id="timeline-scrub"
+              class="studio-range timeline-range"
+              min="0"
+              max="1000"
+              step="1"
+              value="0"
+            />
+          </div>
+
+          <div class="transport-audio">
+            <label for="loop-toggle" class="check-field check-field--compact">
+              <input type="checkbox" id="loop-toggle" class="studio-checkbox" checked />
+              <span>Loop</span>
+            </label>
+
+            <button type="button" id="mute-btn" class="ghost-btn" aria-pressed="false">
+              Audio On
+            </button>
+
+            <div class="volume-wrap">
+              <label for="volume-slider" class="visually-hidden">Master audio volume</label>
+              <input
+                type="range"
+                id="volume-slider"
+                class="studio-range volume-range"
+                min="0"
+                max="100"
+                step="1"
+                value="85"
+              />
+              <output id="volume-value" for="volume-slider" class="mono-value">85%</output>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <aside class="studio-sidebar" aria-label="Studio controls and telemetry">
+        <!-- Panel 1: Variant Comparison -->
+        <section class="panel-card">
+          <h2 class="panel-heading">Variant Comparison</h2>
+          <div class="form-stack">
+            <div class="field-group">
+              <label for="variant-select">Active Variant (Hotkeys 1–5)</label>
+              <select id="variant-select" class="studio-select"></select>
+            </div>
+            <p id="benchmark-override-badge" class="override-badge" hidden></p>
+          </div>
+        </section>
+
+        <!-- Panel 2: GPU Telemetry & SHA-256 Verification -->
+        <section class="panel-card">
+          <div class="panel-heading-row">
+            <h2 class="panel-heading">GPU Telemetry</h2>
+            <span id="tele-sha-badge" class="sha-badge sha-badge--neutral">RAW BASELINE</span>
+          </div>
+          <dl class="telemetry-grid">
+            <div class="tele-item">
+              <dt>Model / Backend</dt>
+              <dd id="tele-model">—</dd>
+            </div>
+            <div class="tele-item">
+              <dt>In-betweens (M)</dt>
+              <dd id="tele-m-frames">—</dd>
+            </div>
+            <div class="tele-item">
+              <dt>Effective FPS</dt>
+              <dd id="tele-eff-fps">—</dd>
+            </div>
+            <div class="tele-item">
+              <dt>GPU Inference</dt>
+              <dd id="tele-gpu-speed">—</dd>
+            </div>
+            <div class="tele-item">
+              <dt>Resolution / Scale</dt>
+              <dd id="tele-res-upscale">—</dd>
+            </div>
+            <div class="tele-item">
+              <dt>Shot / Frame</dt>
+              <dd id="tele-shot-frame">—</dd>
+            </div>
+            <div class="tele-item tele-item--wide">
+              <dt>Keyframe SHA-256 (Slot 0)</dt>
+              <dd id="tele-sha-hash" class="mono-hash">—</dd>
+            </div>
+          </dl>
+        </section>
+
+        <!-- Panel 3: Theme, HUD & CAS Overrides -->
+        <section class="panel-card">
+          <h2 class="panel-heading">Theme &amp; Compositor</h2>
+          <div class="form-stack">
+            <div class="field-group">
+              <label for="theme-select">Visual Theme</label>
+              <select id="theme-select" class="studio-select"></select>
+            </div>
+
+            <label for="hud-toggle" class="check-field">
+              <input type="checkbox" id="hud-toggle" class="studio-checkbox" checked />
+              <span>Enable Theme HUD Overlay</span>
+            </label>
+
+            <label for="cas-toggle" class="check-field">
+              <input type="checkbox" id="cas-toggle" class="studio-checkbox" checked />
+              <span>AMD CAS Sharpening</span>
+            </label>
+
+            <div class="field-group">
+              <div class="slider-header">
+                <label for="cas-slider">CAS Strength</label>
+                <output id="cas-value" for="cas-slider" class="mono-value">40%</output>
+              </div>
+              <input
+                type="range"
+                id="cas-slider"
+                class="studio-range"
+                min="0"
+                max="100"
+                step="1"
+                value="40"
+              />
+            </div>
+          </div>
+        </section>
+
+        <!-- Panel 4: WebCodecs MP4 Export -->
+        <section class="panel-card">
+          <h2 class="panel-heading">WebCodecs MP4 Export</h2>
+          <div class="form-stack">
+            <div class="export-grid">
+              <div class="field-group">
+                <label for="export-resolution">Resolution</label>
+                <select id="export-resolution" class="studio-select">
+                  <option value="1080p" selected>1080p Full HD</option>
+                  <option value="720p">720p HD</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label for="export-fps">Frame Rate</label>
+                <select id="export-fps" class="studio-select">
+                  <option value="20">20 FPS</option>
+                  <option value="24">24 FPS</option>
+                  <option value="30" selected>30 FPS</option>
+                  <option value="60">60 FPS</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="export-actions">
+              <button type="button" id="export-mp4-btn" class="primary-btn primary-btn--export">
+                Export MP4
+              </button>
+              <button type="button" id="cancel-export-btn" class="danger-btn" hidden>
+                Cancel
+              </button>
+            </div>
+
+            <div class="export-progress-wrap">
+              <label for="export-progress" class="visually-hidden">MP4 export progress</label>
+              <progress id="export-progress" class="studio-progress" max="100" value="0">0%</progress>
+              <p id="export-status-text" class="export-status">
+                Ready to encode H.264 + AAC MP4 in browser.
+              </p>
+            </div>
+          </div>
+        </section>
+      </aside>
+
+      <footer class="studio-footer">
+        <p class="footer-hints">
+          <kbd>Space</kbd> Play/Pause · <kbd>1</kbd>–<kbd>5</kbd> Variants · <kbd>S</kbd> Single ·
+          <kbd>Q</kbd> 2&times;2 Quad · <kbd>B</kbd> A/B Wipe · <kbd>G</kbd> Slicer Grid ·
+          <kbd>H</kbd> HUD · <kbd>M</kbd> Mute · <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> Step Frame
+        </p>
+        <p id="footer-render-stats" class="footer-stats">60 FPS Compositor Ready</p>
+      </footer>
+    </div>
+
+    <!-- Single centralized polite live region for meaningful state updates -->
+    <div id="status-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+    <!-- Native Modal Dialog for Keyboard Shortcuts & Studio Details -->
+    <dialog
+      id="shortcuts-dialog"
+      class="studio-dialog"
+      closedby="any"
+      aria-labelledby="shortcuts-dialog-title"
+    >
+      <div class="dialog-header">
+        <h1 id="shortcuts-dialog-title" class="dialog-title">Studio Keyboard Shortcuts</h1>
+        <form method="dialog">
+          <button type="submit" value="close" class="ghost-btn" autofocus>Close</button>
+        </form>
+      </div>
+
+      <table class="shortcuts-table">
+        <caption>Global playback, comparison, and inspector hotkeys</caption>
+        <thead>
+          <tr>
+            <th scope="col">Key</th>
+            <th scope="col">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><kbd>Space</kbd></td>
+            <td>Play or pause timeline playback with synchronized WebAudio</td>
+          </tr>
+          <tr>
+            <td><kbd>1</kbd> – <kbd>5</kbd></td>
+            <td>Switch live between discovered variants (Raw +0 through RIFE +5 / Upscaled)</td>
+          </tr>
+          <tr>
+            <td><kbd>S</kbd> / <kbd>Q</kbd> / <kbd>B</kbd></td>
+            <td>Switch between Single View, 2&times;2 Quad Compare, and A/B Split Wipe</td>
+          </tr>
+          <tr>
+            <td><kbd>G</kbd></td>
+            <td>Toggle the Slicer Green-Grid Inspector overlay on contact sheets</td>
+          </tr>
+          <tr>
+            <td><kbd>H</kbd></td>
+            <td>Toggle the active Theme HUD overlay</td>
+          </tr>
+          <tr>
+            <td><kbd>M</kbd></td>
+            <td>Mute or unmute master audio output</td>
+          </tr>
+          <tr>
+            <td><kbd>&larr;</kbd> / <kbd>&rarr;</kbd></td>
+            <td>Step one frame backward/forward (or nudge A/B wipe when canvas is focused)</td>
+          </tr>
+          <tr>
+            <td><kbd>Esc</kbd></td>
+            <td>Close this modal dialog</td>
+          </tr>
+        </tbody>
+      </table>
+    </dialog>
+
+  </body>
+</html>

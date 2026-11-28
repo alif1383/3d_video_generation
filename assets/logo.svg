@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
+  <defs>
+    <linearGradient id="fgBg" x1="28" y1="28" x2="228" y2="228" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="fgAccent" x1="48" y1="56" x2="208" y2="200" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="55%" stop-color="#818CF8"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+  <!-- Outer rounded film card with ~11% transparent margin -->
+  <rect x="28" y="28" width="200" height="200" rx="40" fill="url(#fgBg)" stroke="url(#fgAccent)" stroke-width="10"/>
+  <!-- Sprocket perforations (left & right) -->
+  <rect x="44" y="64" width="14" height="22" rx="4" fill="#38BDF8" opacity="0.85"/>
+  <rect x="44" y="117" width="14" height="22" rx="4" fill="#818CF8" opacity="0.85"/>
+  <rect x="44" y="170" width="14" height="22" rx="4" fill="#F59E0B" opacity="0.85"/>
+  <rect x="198" y="64" width="14" height="22" rx="4" fill="#38BDF8" opacity="0.85"/>
+  <rect x="198" y="117" width="14" height="22" rx="4" fill="#818CF8" opacity="0.85"/>
+  <rect x="198" y="170" width="14" height="22" rx="4" fill="#F59E0B" opacity="0.85"/>
+  <!-- Motion-interpolated play prism + frame trails -->
+  <path d="M84 82 L84 174 L162 128 Z" fill="url(#fgAccent)" opacity="0.28" transform="translate(-10,0)"/>
+  <path d="M98 78 L98 178 L182 128 Z" fill="url(#fgAccent)"/>
+  <!-- Cinema sparkle highlight -->
+  <path d="M174 62 L178 74 L190 78 L178 82 L174 94 L170 82 L158 78 L170 74 Z" fill="#FDE68A"/>
+</svg>

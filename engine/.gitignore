@@ -1,0 +1,11 @@
+node_modules/
+.runtime/
+.env
+.voiceover-cache/
+exports/*.mp4
+exports/*.wav
+projects/*/.videogen/
+projects/*/.lipsync/
+projects/*/.framegen/
+projects/*/.render/
+projects/*/audio/voiceovers/*.wav
