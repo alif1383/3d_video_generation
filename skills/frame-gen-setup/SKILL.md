@@ -94,14 +94,15 @@ agy-node scripts/studio-cli.mjs videogen setup --mode all --gpu auto --runtime-d
 
 To unlock **100% free, unlimited local zero-shot character voice cloning** (Chatterbox Turbo with `[laugh]`/`[chuckle]`/`[sigh]`/`[gasp]` + Chatterbox Original) cleanly inside Frame-Gen Studio's directory (`<runtimeDir>/voice_cloner`):
 
-1. Ask the user for their `voice_cloner` GitHub repository URL (or local path if already cloned on disk).
+1. Confirm the user wants local Chatterbox voice cloning (defaults to `https://github.com/alif1383/voice_cloner.git`, or a custom fork / local path).
 2. Run Frame-Gen Studio's built-in installer — it clones `voice_cloner` from GitHub directly into **`<runtimeDir>/voice_cloner`** (inside Frame-Gen's directory, with automatic zero-`git` GitHub zip fallback if `git` is not installed!), builds its isolated Python `3.12` `.venv` with zero-`C:` cache pinning, saves `voiceClonerDir` to `config.json`, and runs `voice-cloner doctor`:
 
 ```bash
-# Clone from GitHub and set up automatically inside <runtimeDir>/voice_cloner:
-agy-node scripts/studio-cli.mjs voice-clone setup --repo "https://github.com/<OWNER>/voice_cloner.git"
+# Default 1-command install (clones https://github.com/alif1383/voice_cloner.git into <runtimeDir>/voice_cloner):
+agy-node scripts/studio-cli.mjs voice-clone setup
 
-# OR copy & set up from an existing local checkout into <runtimeDir>/voice_cloner:
+# OR pass a custom fork / copy from an existing local checkout into <runtimeDir>/voice_cloner:
+agy-node scripts/studio-cli.mjs voice-clone setup --repo "https://github.com/alif1383/voice_cloner.git"
 agy-node scripts/studio-cli.mjs voice-clone setup --from-local "<path-to-existing-voice_cloner>"
 ```
 
