@@ -32,17 +32,13 @@ Click any thumbnail below to watch the full rendered MP4 on Google Drive:
 >
 > **VRAM Is Not Additive**: Frame-Gen Studio runs **strictly one local GPU workload at a time** (ComfyUI unloads cleanly before RIFE, Real-ESRGAN, or `voice_cloner` runs), so a single **`16 GB VRAM` + `32 GB RAM`** desktop runs every component end-to-end.
 
-### Hardware Needed Per Component
+### Minimum & Recommended Requirements Per Stage
 
-| Component / Stage | Minimum VRAM | Recommended VRAM | System RAM | Disk Space | Notes |
+| Stage | Min VRAM | Min System RAM | Recommended | Disk Space | Notes |
 | :--- | :---: | :---: | :---: | :---: | :--- |
-| **Gate 0 — Hero Photos** *(Built-in `image-generator` or BYO images)* | `0 GB` | `0 GB` | `4 GB+` | `~5–20 MB` / project | Zero API key inside Antigravity (`stage-hero` CLI with `GEMINI_API_KEY` is optional) |
-| **Slicer + Compositor + WebCodecs `1080p` MP4 Export** | `0 GB` | `2 GB+` | `8 GB` min · **`16 GB`** rec | `~20 MB` | Runs in Edge/Chrome (`~2.5–3 GB` peak RAM during `2048×1152 → 1080p` export) |
-| **Vulkan RIFE (`v4.26`) + `2×`/`4×` Real-ESRGAN** | `4 GB` *(or CPU)* | **`8 GB+`** | `8 GB+` | `~300 MB` | Portable Vulkan binaries (`gpuId: -1` CPU fallback works on any machine) |
-| **Wan 2.2 14B FP8 — Draft Mode** *(`832×480`, 4-step LoRA, up to 49–81f)* | `12 GB` *(offloaded)* | **`16 GB+`** | `24 GB` min · **`32 GB`** rec | `~36 GB` *(I2V)* · `~81 GB` *(All)* | ComfyUI `--cache-none` + `VAEDecodeTiled`; dual-expert UNet + UMT5 offload via RAM |
-| **Wan 2.2 14B FP8 — Stage 2 Final** *(`1024×576`, 20-step, up to 81–97f)* | `16 GB` | **`16–24 GB+`** | **`32 GB+`** | Included above | Verified zero-OOM on 16 GB RX 9070 XT + 32 GB RAM; Apple Silicon: **`32–64 GB`** unified |
-| **Local Offline Voice Cloning** *(`alif1383/voice_cloner`, Chatterbox)* | `4 GB` *(or CPU)* | **`6–8 GB+`** | `8–16 GB` | `~4–6 GB` | Turbo (350M) & Original (500M); runs sequentially before/after video diffusion |
-| **Optional Lip-Sync** *(LatentSync 1.6 / MuseTalk v1.5)* | `8 GB` | **`12 GB+`** | `16 GB+` | `~4–6 GB` | Auto-skipped on native Wan 2.2 S2V shots; pass `--skip-lipsync` for animals/creatures |
+| **Stage 1 — Wan 2.2 14B FP8 Draft** *(`832×480`, 4-step LoRA, 49–81f)* | **`12 GB`** *(offloaded)* | **`24 GB`** | `16 GB` VRAM · `32 GB` RAM | `~36 GB` *(I2V)* · `~81 GB` *(All)* | Uses ComfyUI `--cache-none` + `VAEDecodeTiled`; dual-expert UNet + UMT5 offload via RAM |
+| **Stage 2 — Wan 2.2 14B FP8 Final** *(`1024×576`, 20-step, 81–97f)* | **`16 GB`** | **`32 GB`** | `16–24 GB+` VRAM · `32 GB+` RAM | Included above | Verified zero-OOM on 16 GB RX 9070 XT + 32 GB RAM; Apple Silicon: **`32 GB`** min (`48–64 GB` rec) unified |
+| **Optional — Local Voice Cloning** *(`alif1383/voice_cloner`, Chatterbox)* | **`4 GB`** *(or CPU)* | **`8 GB`** | `6–8 GB` VRAM · `16 GB` RAM | `~4–6 GB` | Turbo (350M) & Original (500M); runs sequentially before/after video diffusion |
 
 ### Install Tiers (Don't Download 81 GB Upfront)
 
