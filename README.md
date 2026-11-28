@@ -26,14 +26,32 @@ Click any thumbnail below to watch the full rendered MP4 on Google Drive:
 
 ---
 
-## System Requirements & Install Tiers
+## System Requirements — RAM, VRAM & Disk Breakdown
 
-You do **not** need to download 81 GB upfront. Pick the tier that matches your hardware and disk space:
+> **No API Keys Required**: Inside Antigravity, the entire pipeline runs with **$0 API keys** — hero photos use Antigravity's built-in `image-generator` subagent, video diffusion runs locally via Wan 2.2, interpolation/upscaling run locally via Vulkan RIFE & Real-ESRGAN, voices run locally via `alif1383/voice_cloner`, SFX/BGM are CC0/procedural, and MP4 export runs locally via Edge/Chrome WebCodecs.
+>
+> **VRAM Is Not Additive**: Frame-Gen Studio runs **strictly one local GPU workload at a time** (ComfyUI unloads cleanly before RIFE, Real-ESRGAN, or `voice_cloner` runs), so a single **`16 GB VRAM` + `32 GB RAM`** desktop runs every component end-to-end.
+
+### Hardware Needed Per Component
+
+| Component / Stage | Minimum VRAM | Recommended VRAM | System RAM | Disk Space | Notes |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| **Gate 0 — Hero Photos** *(Built-in `image-generator` or BYO images)* | `0 GB` | `0 GB` | `4 GB+` | `~5–20 MB` / project | Zero API key inside Antigravity (`stage-hero` CLI with `GEMINI_API_KEY` is optional) |
+| **Slicer + Compositor + WebCodecs `1080p` MP4 Export** | `0 GB` | `2 GB+` | `8 GB` min · **`16 GB`** rec | `~20 MB` | Runs in Edge/Chrome (`~2.5–3 GB` peak RAM during `2048×1152 → 1080p` export) |
+| **Vulkan RIFE (`v4.26`) + `2×`/`4×` Real-ESRGAN** | `4 GB` *(or CPU)* | **`8 GB+`** | `8 GB+` | `~300 MB` | Portable Vulkan binaries (`gpuId: -1` CPU fallback works on any machine) |
+| **Wan 2.2 14B FP8 — Draft Mode** *(`832×480`, 4-step LoRA, up to 49–81f)* | `12 GB` *(offloaded)* | **`16 GB+`** | `24 GB` min · **`32 GB`** rec | `~36 GB` *(I2V)* · `~81 GB` *(All)* | ComfyUI `--cache-none` + `VAEDecodeTiled`; dual-expert UNet + UMT5 offload via RAM |
+| **Wan 2.2 14B FP8 — Stage 2 Final** *(`1024×576`, 20-step, up to 81–97f)* | `16 GB` | **`16–24 GB+`** | **`32 GB+`** | Included above | Verified zero-OOM on 16 GB RX 9070 XT + 32 GB RAM; Apple Silicon: **`32–64 GB`** unified |
+| **Local Offline Voice Cloning** *(`alif1383/voice_cloner`, Chatterbox)* | `4 GB` *(or CPU)* | **`6–8 GB+`** | `8–16 GB` | `~4–6 GB` | Turbo (350M) & Original (500M); runs sequentially before/after video diffusion |
+| **Optional Lip-Sync** *(LatentSync 1.6 / MuseTalk v1.5)* | `8 GB` | **`12 GB+`** | `16 GB+` | `~4–6 GB` | Auto-skipped on native Wan 2.2 S2V shots; pass `--skip-lipsync` for animals/creatures |
+
+### Install Tiers (Don't Download 81 GB Upfront)
+
+Pick the tier that matches your hardware and disk space:
 
 | Tier | Disk Space | Recommended Hardware | Capabilities |
 | :--- | :---: | :--- | :--- |
-| **Tier 1 — Lite** | `~300 MB` | Any Windows, macOS, or Linux machine (GPU or CPU) | Contact sheets & image sequences → Vulkan RIFE `60 FPS` → `2×` Real-ESRGAN → Themes/VFX/Audio → `1080p` WebCodecs MP4 (**zero Python/ComfyUI needed**) |
-| **Tier 2 — Standard AI Motion (Recommended)** | `~36 GB` | Discrete GPU with `16 GB+` VRAM (`NVIDIA RTX 30/40/50` CUDA, `AMD RX 7000/9000` ROCm, or `Apple Silicon 32 GB+` MPS) + `32 GB` RAM | Everything in Tier 1 + ComfyUI + **Wan 2.2 14B I2V & FLF2V** + 4-step LightX2V LoRA |
+| **Tier 1 — Lite** | `~300 MB` | Any Windows, macOS, or Linux machine (`8–16 GB` RAM, `4 GB+` GPU or CPU) | Contact sheets & image sequences → Vulkan RIFE `60 FPS` → `2×` Real-ESRGAN → Themes/VFX/Audio → `1080p` WebCodecs MP4 (**zero Python/ComfyUI needed**) |
+| **Tier 2 — Standard AI Motion (Recommended)** | `~36 GB` | Discrete GPU with `16 GB+` VRAM (`NVIDIA RTX 30/40/50` CUDA, `AMD RX 7000/9000` ROCm, or `Apple Silicon 32 GB+` unified) + `32 GB` RAM | Everything in Tier 1 + ComfyUI + **Wan 2.2 14B I2V & FLF2V** + 4-step LightX2V LoRA |
 | **Tier 3 — Full Cinema + Talking-Head** | `~81 GB` | Same `16 GB+` VRAM GPU + `32 GB` RAM | Everything in Tier 2 + **Wan 2.2 T2V** + **Native Audio-Driven S2V-14B** + Wav2Vec2 |
 
 ### Cross-Platform GPU Matrix
