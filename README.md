@@ -28,7 +28,7 @@ Click any thumbnail below to watch the full rendered MP4 on Google Drive:
 
 ## System Requirements — RAM, VRAM & Disk Breakdown
 
-> **No API Keys Required**: Inside Antigravity, the entire pipeline runs with **$0 API keys** — hero photos use Antigravity's built-in `image-generator` subagent, video diffusion runs locally via Wan 2.2, interpolation/upscaling run locally via Vulkan RIFE & Real-ESRGAN, voices run locally via `alif1383/voice_cloner`, SFX/BGM are CC0/procedural, and MP4 export runs locally via Edge/Chrome WebCodecs.
+> **No API Keys Required**: Inside Antigravity, the entire pipeline runs with **$0 API keys** — hero photos use Antigravity's built-in `image-generator` subagent, video diffusion runs locally via Wan 2.2, interpolation/upscaling run locally via Vulkan RIFE & Real-ESRGAN, voices run locally via [`alif1383/voice_cloner`](https://github.com/alif1383/voice_cloner), SFX/BGM are CC0/procedural, and MP4 export runs locally via Edge/Chrome WebCodecs.
 >
 > **VRAM Is Not Additive**: Frame-Gen Studio runs **strictly one local GPU workload at a time** (ComfyUI unloads cleanly before RIFE, Real-ESRGAN, or `voice_cloner` runs), so a single **`16 GB VRAM` + `32 GB RAM`** desktop runs every component end-to-end.
 
@@ -38,7 +38,7 @@ Click any thumbnail below to watch the full rendered MP4 on Google Drive:
 | :--- | :---: | :---: | :---: | :---: | :--- |
 | **Stage 1 — Wan 2.2 14B FP8 Draft** *(`832×480`, 4-step LoRA, 49–81f)* | **`12 GB`** *(offloaded)* | **`24 GB`** | `16 GB` VRAM · `32 GB` RAM | `~36 GB` *(I2V)* · `~81 GB` *(All)* | Uses ComfyUI `--cache-none` + `VAEDecodeTiled`; dual-expert UNet + UMT5 offload via RAM |
 | **Stage 2 — Wan 2.2 14B FP8 Final** *(`1024×576`, 20-step, 81–97f)* | **`16 GB`** | **`32 GB`** | `16–24 GB+` VRAM · `32 GB+` RAM | Included above | Verified zero-OOM on 16 GB RX 9070 XT + 32 GB RAM; Apple Silicon: **`32 GB`** min (`48–64 GB` rec) unified |
-| **Optional — Local Voice Cloning** *(`alif1383/voice_cloner`, Chatterbox)* | **`4 GB`** *(or CPU)* | **`8 GB`** | `6–8 GB` VRAM · `16 GB` RAM | `~4–6 GB` | Turbo (350M) & Original (500M); runs sequentially before/after video diffusion |
+| **Optional — [Local Voice Cloning](https://github.com/alif1383/voice_cloner)** *([`alif1383/voice_cloner`](https://github.com/alif1383/voice_cloner), Chatterbox)* | **`4 GB`** *(or CPU)* | **`8 GB`** | `6–8 GB` VRAM · `16 GB` RAM | `~4–6 GB` | Turbo (350M) & Original (500M); runs sequentially before/after video diffusion |
 
 ### Install Tiers (Don't Download 81 GB Upfront)
 
