@@ -85,10 +85,35 @@ export interface ApplyRenderPresetOptions {
   width?: number;
   /** Override Wan 2.2 generation height (must be divisible by 16 in [256, 2048]). */
   height?: number;
+  /**
+   * Low-VRAM mode for 6-11 GB GPUs / 16 GB RAM: switches T2V/I2V shots to compact
+   * Wan 2.2 TI2V-5B (`wan2.2-ti2v-5b`, single-stage 20-step `cfg: 5.0, shift: 8.0`, no 14B LoRA)
+   * with mod-32 dimensions (`832x480` draft, `1024x576` final) and disables unsupported `endImage`.
+   */
+  lowVram?: boolean;
+  /** Explicit VideoGen model override (e.g. `'wan2.2-ti2v-5b'` or `'wan2.2-14b-fp8'`). */
+  videoGenModel?: string;
   /** Keep existing manifest/shot VFX untouched instead of applying preset VFX overrides. */
   skipVfx?: boolean;
   /** Partial VFX overrides merged on top of the preset's `vfxOverrides`. */
   vfxOverrides?: Partial<Pick<VfxConfig, 'filmicToneMap' | 'halation' | 'casSharpen'>>;
+}
+
+function isTi2v5bModelOverride(model?: string): boolean {
+  if (typeof model !== 'string') return false;
+  const normalized = model.trim().toLowerCase();
+  return (
+    normalized === 'wan2.2-ti2v-5b' ||
+    normalized === 'wan22-ti2v-5b' ||
+    normalized === 'ti2v-5b' ||
+    normalized === 'ti2v5b' ||
+    normalized === '5b' ||
+    (normalized.includes('ti2v') && normalized.includes('5b'))
+  );
+}
+
+function snapMod32Dimension(dim: number): number {
+  return Math.max(256, Math.min(2048, Math.round(dim / 32) * 32));
 }
 
 /**
@@ -472,19 +497,35 @@ export function applyRenderPresetToManifest(
           snappedFrames = normalizeWanFrameCount(cappedFrames);
         }
 
+        const targetModel =
+          overrides?.videoGenModel ??
+          (overrides?.lowVram && effectiveMode !== 's2v' ? 'wan2.2-ti2v-5b' : shot.videoGen.model);
+        const useTi2v5b = effectiveMode !== 's2v' && isTi2v5bModelOverride(targetModel);
+
+        const shotVideoWidth = useTi2v5b ? snapMod32Dimension(videoWidth) : videoWidth;
+        const shotVideoHeight = useTi2v5b ? snapMod32Dimension(videoHeight) : videoHeight;
+        const shotUseLightningLora = useTi2v5b ? false : useLightningLora;
+        const shotSteps = useTi2v5b ? 20 : steps;
+        const shotCfg = useTi2v5b ? 5.0 : cfg;
+        const shotShift = useTi2v5b ? 8.0 : shift;
+
         shot.videoGen = {
           ...shot.videoGen,
           mode: effectiveMode,
+          ...(targetModel !== undefined ? { model: useTi2v5b ? 'wan2.2-ti2v-5b' : targetModel } : {}),
           ...(effectiveInputAudio !== undefined ? { inputAudio: effectiveInputAudio } : {}),
-          width: videoWidth,
-          height: videoHeight,
+          width: shotVideoWidth,
+          height: shotVideoHeight,
           frames: snappedFrames,
-          useLightningLora,
-          steps,
-          cfg,
-          shift,
+          useLightningLora: shotUseLightningLora,
+          steps: shotSteps,
+          cfg: shotCfg,
+          shift: shotShift,
           tiledVae: preset.videoGen.tiledVae,
         };
+        if (useTi2v5b && shot.videoGen.endImage !== undefined) {
+          delete shot.videoGen.endImage;
+        }
         shot.frameCount = snappedFrames;
       }
 

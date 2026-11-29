@@ -31,25 +31,27 @@ Users do **not** need global Node.js, pnpm, or Git installed to start:
 *(Inside a full developer git checkout with `pnpm install`, `pnpm studio doctor --json` is equivalent.)*
 
 Inspect the JSON output carefully:
-- `hardware`: auto-detected GPU (`nvidia` CUDA / `amd` ROCm / `apple` MPS / `cpu`)
+- `hardware`: auto-detected GPU (`nvidia` CUDA / `amd` ROCm / `apple` MPS / `cpu`) and `vramGb`
+- `systemRamGb` & `recommendLowVramMode`: automatically `true` when GPU VRAM `< 12 GB` or System RAM `< 24 GB` (routes to **Low-VRAM Mode — Wan 2.2 `TI2V-5B`**!)
 - `disk.availableGb`: free disk space on the resolved `runtimeDir` drive
 - `tooling`: `browserAvailable` (Edge/Chrome for WebCodecs MP4 export), `gitAvailable`, `uvAvailable`
 - `vulkanTools`: `nihuiRifeInstalled`, `tntwiseRifeInstalled`, `realesrganInstalled`
-- `videoGen`: `comfyInstalled`, `torchGpuReady`, and `models.{sharedReady, i2vReady, t2vReady, s2vReady}`
+- `videoGen`: `comfyInstalled`, `torchGpuReady`, and `models.{sharedReady, ti2v5bReady, i2vReady, t2vReady, s2vReady}`
 - `voice`: `voiceClonerInstalled`, `geminiApiKeyConfigured`
-- `tiers`: `liteReady`, `standardI2vReady`, `fullCinemaReady`
+- `tiers`: `liteReady`, `lowVram5bReady`, `standardI2vReady`, `fullCinemaReady`
 
 ---
 
 ## Step 2 — Ask the User Which Tier & Storage Drive to Use
 
-If the user has not already specified a tier or storage location, use `ask_question` with clear sizes and hardware recommendations:
+If the user has not already specified a tier or storage location, use `ask_question` with clear sizes and hardware recommendations (when `recommendLowVramMode === true`, recommend **Low-VRAM Mode — Wan 2.2 `TI2V-5B`** first!):
 
-| Install Tier | Approx. Disk | Recommended Hardware | What It Unlocks |
-| :--- | :---: | :--- | :--- |
-| **Tier 1 — Lite** | `~300 MB` | Any Windows / macOS / Linux machine (GPU or CPU) | Contact sheets & image sequences → Vulkan RIFE `60 FPS` → `2×` Real-ESRGAN → Themes/VFX/Audio → `1080p` WebCodecs MP4 (zero Python/ComfyUI!) |
-| **Tier 2 — Standard AI Motion (Recommended)** | `~36 GB` | Discrete GPU with `16 GB+` VRAM (NVIDIA RTX 30/40/50, AMD RX 7000/9000, or Apple Silicon 32 GB+ unified) | Everything in Tier 1 + ComfyUI + **Wan 2.2 14B I2V & FLF2V** + 4-step LightX2V LoRA (covers 90% of animated & cinematic shorts) |
-| **Tier 3 — Full Cinema + Talking-Head** | `~81 GB` | Discrete GPU with `16 GB+` VRAM + `32 GB` system RAM | Everything in Tier 2 + **Wan 2.2 T2V** + **Native Audio-Driven S2V-14B** + Wav2Vec2 |
+| Install Tier | Min VRAM | Min RAM | Approx. Disk | Recommended Hardware | What It Unlocks |
+| :--- | :---: | :---: | :---: | :--- | :--- |
+| **Tier 1 — Lite** | `4 GB` *(or CPU)* | `8 GB` | `~300 MB` | Any Windows / macOS / Linux machine | Contact sheets & image sequences → Vulkan RIFE `60 FPS` → `2×` Real-ESRGAN → Themes/VFX/Audio → `1080p` WebCodecs MP4 (zero Python/ComfyUI!) |
+| **Tier 1.5 — Low-VRAM AI Motion (`Wan 2.2 TI2V-5B`)** | **`6–8 GB`** | **`16 GB`** | **`~18 GB`** | `6–11 GB` VRAM laptops/desktops (RTX 3060/4060/4070 8–12 GB, RX 6600/7600, Apple Silicon `16–24 GB` unified) | Everything in Tier 1 + ComfyUI + compact single-stage **Wan 2.2 TI2V-5B** (both T2V & I2V, zero custom nodes, ~3–4× faster than 14B!) |
+| **Tier 2 — Standard AI Motion (`Wan 2.2 14B I2V`, Recommended on 12–16 GB+)** | **`12 GB`** *(Draft)* · **`16 GB`** *(Final)* | **`24 GB`** *(Draft)* · **`32 GB`** *(Final)* | `~36 GB` | Discrete GPU `16 GB+` VRAM (`NVIDIA RTX 30/40/50`, `AMD RX 7000/9000`, or Apple Silicon `32 GB+` unified) | Everything in Tier 1 + ComfyUI + **Wan 2.2 14B FP8 I2V & pixel-locked FLF2V** + 4-step LightX2V LoRA |
+| **Tier 3 — Full Cinema + Talking-Head (`All 14B`)** | **`16 GB`** | **`32 GB`** | `~81 GB` | Discrete GPU `16 GB+` VRAM + `32 GB` system RAM | Everything in Tier 2 + **Wan 2.2 14B T2V** + **Native Audio-Driven S2V-14B** + Wav2Vec2 |
 
 **Critical Windows Storage Guardrail**: Never put `36–81 GB` of models onto a tight `C:` drive without asking! Show free disk space and save the user's chosen directory into Frame-Gen Studio's persistent shared config so **every future workspace and conversation reuses the exact same install**:
 
@@ -79,10 +81,13 @@ Also verify `tooling.browserAvailable === true` (Microsoft Edge or Google Chrome
 2. Run the resumable installer (automatically detects `NVIDIA CUDA` / `AMD ROCm` / `Apple MPS` / `CPU`, pins ALL caches strictly inside `<runtimeDir>/cache/`, and **automatically falls back to downloading ComfyUI's GitHub zip archive if `git` is not installed**):
 
 ```bash
-# Tier 2 — Standard AI Motion (I2V + FLF2V, ~36 GB)
+# Tier 1.5 — Low-VRAM AI Motion (Wan 2.2 TI2V-5B for 6-11 GB VRAM / 16 GB RAM, ~18 GB total)
+agy-node scripts/studio-cli.mjs videogen setup --mode ti2v-5b --gpu auto --runtime-dir "<chosen-runtime-dir>" --save-config
+
+# Tier 2 — Standard AI Motion (Wan 2.2 14B I2V + FLF2V for 12-16 GB+ VRAM / 24-32 GB RAM, ~36 GB)
 agy-node scripts/studio-cli.mjs videogen setup --mode i2v --gpu auto --runtime-dir "<chosen-runtime-dir>" --save-config
 
-# OR Tier 3 — Full Cinema (T2V + I2V + Native S2V, ~81 GB)
+# OR Tier 3 — Full Cinema (Wan 2.2 14B T2V + I2V + Native S2V, ~81 GB)
 agy-node scripts/studio-cli.mjs videogen setup --mode all --gpu auto --runtime-dir "<chosen-runtime-dir>" --save-config
 ```
 
@@ -120,7 +125,7 @@ If the user prefers cloud Gemini 3.8 TTS & Voice Design (or wants zero local voi
 
 ## Step 6 — Final Verification
 
-Re-run `doctor --json` and confirm the user's chosen tier (`tiers.liteReady` / `tiers.standardI2vReady` / `tiers.fullCinemaReady`) is `true`:
+Re-run `doctor --json` and confirm the user's chosen tier (`tiers.liteReady` / `tiers.lowVram5bReady` / `tiers.standardI2vReady` / `tiers.fullCinemaReady`) is `true`:
 
 ```bash
 agy-node scripts/studio-cli.mjs doctor

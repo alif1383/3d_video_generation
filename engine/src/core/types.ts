@@ -298,7 +298,7 @@ export interface VideoGenConfig {
   backend?: VideoGenBackendId;
   /** Generation mode: text-to-video ('t2v'), image-to-video ('i2v'), or speech-to-video ('s2v'). */
   mode: VideoGenMode;
-  /** Optional model identifier override (e.g. 'wan2.2-14b-fp8'). */
+  /** Optional model identifier override (e.g. 'wan2.2-14b-fp8' or 'wan2.2-ti2v-5b'). */
   model?: string;
   /** Positive text prompt describing the desired scene and motion. */
   prompt: string;
@@ -362,6 +362,8 @@ export interface VideoGenRunOptions {
   outputDir: string;
   runtimeDir?: string;
   comfyUrl?: string;
+  /** Enable low-VRAM ComfyUI offload (--lowvram, CPU text encoder, tighter VAEDecodeTiled). */
+  lowVram?: boolean;
   signal?: AbortSignal;
   onProgress?: (info: { phase: string; percent: number; message: string }) => void;
 }

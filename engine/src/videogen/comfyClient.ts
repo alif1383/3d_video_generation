@@ -27,6 +27,8 @@ import {
   buildWan22I2vWorkflow,
   buildWan22S2vWorkflow,
   buildWan22T2vWorkflow,
+  buildWan22Ti2v5bWorkflow,
+  isWan22Ti2v5bModel,
   type ComfyWorkflowGraph,
 } from './workflows.js';
 
@@ -73,6 +75,8 @@ export interface EnsureComfyServerOptions {
   baseUrl?: string;
   repoRoot?: string;
   runtimeDir?: string;
+  /** Pass `--lowvram` to ComfyUI for 6-11 GB VRAM GPUs. */
+  lowVram?: boolean;
   readyTimeoutMs?: number;
   pollIntervalMs?: number;
   signal?: AbortSignal;
@@ -139,6 +143,8 @@ export interface ComfyUiWan22BackendOptions {
   repoRoot?: string;
   runtimeDir?: string;
   comfyUrl?: string;
+  /** Enable low-VRAM mode (`--lowvram`, CPU UMT5-XXL, tighter tiled VAE) for 6-11 GB GPUs. */
+  lowVram?: boolean;
   fetchFn?: typeof fetch;
   spawnServer?: ComfyServerSpawner;
   execRunner?: ExecRunner;
@@ -565,6 +571,7 @@ export async function ensureComfyServerRunning(
   }
 
   const env = buildRuntimeEnv(paths.runtimeDir);
+  const lowVram = options.lowVram === true || process.env.FRAMEGEN_LOW_VRAM === '1';
   const args = [
     mainPyPath,
     '--listen',
@@ -573,12 +580,13 @@ export async function ensureComfyServerRunning(
     String(port),
     '--cache-none',
     '--disable-auto-launch',
+    ...(lowVram ? ['--lowvram'] : []),
   ];
 
   options.onProgress?.({
     phase: 'boot',
     percent: 5,
-    message: `Starting headless ComfyUI on ${host}:${port} (--cache-none)...`,
+    message: `Starting headless ComfyUI on ${host}:${port} (--cache-none${lowVram ? ' --lowvram' : ''})...`,
   });
 
   const spawner = options.spawnServer ?? defaultSpawnComfyServer;
@@ -1000,6 +1008,7 @@ export class ComfyUiWan22Backend implements VideoGenBackend {
     sessionOptions: {
       runtimeDir?: string;
       comfyUrl?: string;
+      lowVram?: boolean;
       signal?: AbortSignal;
       onProgress?: (info: { phase: string; percent: number; message: string }) => void;
     } = {},
@@ -1015,6 +1024,7 @@ export class ComfyUiWan22Backend implements VideoGenBackend {
         DEFAULT_COMFYUI_URL,
     );
     const runtimeDir = sessionOptions.runtimeDir ?? this.options.runtimeDir;
+    const lowVram = sessionOptions.lowVram ?? this.options.lowVram;
     const pollIntervalMs = this.options.pollIntervalMs ?? 1_000;
     const autoStopSpawned = this.options.autoStopSpawnedServer !== false;
 
@@ -1022,6 +1032,7 @@ export class ComfyUiWan22Backend implements VideoGenBackend {
       baseUrl: comfyUrl,
       repoRoot: this.options.repoRoot ?? process.cwd(),
       runtimeDir,
+      lowVram,
       readyTimeoutMs: this.options.readyTimeoutMs,
       pollIntervalMs,
       signal: sessionOptions.signal,
@@ -1064,7 +1075,7 @@ export class ComfyUiWan22Backend implements VideoGenBackend {
     }
 
     const models = inspectInstalledWan22Models(paths.runtimeDir);
-    if (models.readyModes.length === 0 && models.baseReadyModes.length === 0) {
+    if (models.readyModes.length === 0 && models.baseReadyModes.length === 0 && !models.ti2v5bReady) {
       return false;
     }
 
@@ -1078,6 +1089,9 @@ export class ComfyUiWan22Backend implements VideoGenBackend {
 
     const { config, projectDir, shotId } = runOptions;
     const outputDir = path.resolve(runOptions.outputDir);
+    const useTi2v5b = config.mode !== 's2v' && isWan22Ti2v5bModel(config.model);
+    const lowVram =
+      runOptions.lowVram ?? this.options.lowVram ?? process.env.FRAMEGEN_LOW_VRAM === '1';
     const seed =
       config.seed !== undefined && Number.isFinite(config.seed)
         ? Math.floor(Math.abs(config.seed))
@@ -1104,7 +1118,7 @@ export class ComfyUiWan22Backend implements VideoGenBackend {
       }
     }
 
-    if (config.mode === 'i2v' && config.endImage?.trim()) {
+    if (config.mode === 'i2v' && !useTi2v5b && config.endImage?.trim()) {
       const rawEndImage = config.endImage.trim();
       resolvedEndImagePath = path.isAbsolute(rawEndImage)
         ? rawEndImage
@@ -1136,6 +1150,13 @@ export class ComfyUiWan22Backend implements VideoGenBackend {
         config: { ...config, seed },
         uploadedImageName: path.basename(resolvedInputImagePath!),
         uploadedAudioName: path.basename(resolvedInputAudioPath),
+        lowVram,
+      });
+    } else if (useTi2v5b) {
+      buildWan22Ti2v5bWorkflow({
+        config: { ...config, seed },
+        ...(resolvedInputImagePath ? { uploadedImageName: path.basename(resolvedInputImagePath) } : {}),
+        lowVram,
       });
     } else if (config.mode === 'i2v') {
       // Pre-validate dimensions, prompt, steps, etc.
@@ -1145,10 +1166,12 @@ export class ComfyUiWan22Backend implements VideoGenBackend {
         ...(resolvedEndImagePath
           ? { uploadedEndImageName: path.basename(resolvedEndImagePath) }
           : {}),
+        lowVram,
       });
     } else {
       buildWan22T2vWorkflow({
         config: { ...config, seed },
+        lowVram,
       });
     }
 
@@ -1170,6 +1193,7 @@ export class ComfyUiWan22Backend implements VideoGenBackend {
           baseUrl: comfyUrl,
           repoRoot: this.options.repoRoot ?? process.cwd(),
           runtimeDir,
+          lowVram,
           readyTimeoutMs: this.options.readyTimeoutMs,
           pollIntervalMs,
           signal: runOptions.signal,
@@ -1231,23 +1255,33 @@ export class ComfyUiWan22Backend implements VideoGenBackend {
               uploadedImageName: uploadedImageRef,
               uploadedAudioName: uploadedAudioRef,
               filenamePrefix,
+              lowVram,
             })
-          : config.mode === 'i2v'
-            ? buildWan22I2vWorkflow({
+          : useTi2v5b
+            ? buildWan22Ti2v5bWorkflow({
                 config: { ...config, seed },
-                uploadedImageName: uploadedImageRef,
-                ...(uploadedEndImageRef ? { uploadedEndImageName: uploadedEndImageRef } : {}),
+                ...(uploadedImageRef ? { uploadedImageName: uploadedImageRef } : {}),
                 filenamePrefix,
+                lowVram,
               })
-            : buildWan22T2vWorkflow({
-                config: { ...config, seed },
-                filenamePrefix,
-              });
+            : config.mode === 'i2v'
+              ? buildWan22I2vWorkflow({
+                  config: { ...config, seed },
+                  uploadedImageName: uploadedImageRef,
+                  ...(uploadedEndImageRef ? { uploadedEndImageName: uploadedEndImageRef } : {}),
+                  filenamePrefix,
+                  lowVram,
+                })
+              : buildWan22T2vWorkflow({
+                  config: { ...config, seed },
+                  filenamePrefix,
+                  lowVram,
+                });
 
       runOptions.onProgress?.({
         phase: 'submit',
         percent: 12,
-        message: `Submitting Wan 2.2 ${config.mode.toUpperCase()} (${built.width}x${built.height}, ${built.frames} frames, ${built.steps} steps)...`,
+        message: `Submitting Wan 2.2 ${useTi2v5b ? `TI2V-5B (${config.mode.toUpperCase()})` : config.mode.toUpperCase()} (${built.width}x${built.height}, ${built.frames} frames, ${built.steps} steps${lowVram ? ', lowVram' : ''})...`,
       });
 
       const submitted = await submitComfyWorkflow(server.baseUrl, built.workflow, undefined, {

@@ -2,7 +2,7 @@
 
 Create smooth **30–60 FPS `1080p` cinema & 3D animated MP4 videos** locally on your own GPU—without needing global Node.js, pnpm, FFmpeg, or Git installed.
 
-Frame-Gen Studio combines **continuity-locked Gate 0 hero staging**, **local cross-platform Wan 2.2 14B real-motion video diffusion** (T2V, I2V, pixel-locked FLF2V, and native audio-driven S2V), **Vulkan GPU RIFE frame interpolation**, **`2×`/`4×` Real-ESRGAN super-resolution**, **ACES-style filmic grading & halation**, **local offline Chatterbox voice cloning**, **real CC0 & procedural Foley/BGM**, and **zero-FFmpeg WebCodecs MP4 export**.
+Frame-Gen Studio combines **continuity-locked Gate 0 hero staging**, **local cross-platform Wan 2.2 real-motion video diffusion** (both full **14B FP8** T2V/I2V/FLF2V/S2V and compact **Low-VRAM `TI2V-5B`** for `6–8 GB` VRAM / `16 GB` RAM systems), **Vulkan GPU RIFE frame interpolation**, **`2×`/`4×` Real-ESRGAN super-resolution**, **ACES-style filmic grading & halation**, **local offline Chatterbox voice cloning**, **real CC0 & procedural Foley/BGM**, and **zero-FFmpeg WebCodecs MP4 export**.
 
 ---
 
@@ -12,7 +12,7 @@ Click any thumbnail below to watch the full rendered MP4 on Google Drive:
 
 | Video | Thumbnail (Click to Watch on Google Drive) | Highlights |
 | :--- | :---: | :--- |
-| **Biscuit's Sunny Day** *(Stage 2 Final · `1080p @ 30 FPS`, `33.9 s`)* | [![Biscuit's Sunny Day — 3D Pixar Edition](assets/demo-biscuit-sunny-day.jpg)](https://drive.google.com/file/d/16RDKTfZz-OFbTMYx-gqK-EtIJ7xgzjYM/view?usp=sharing) | Un-distilled 20-step Wan 2.2 14B (`1024×576`) + Vulkan RIFE `15→30 FPS` + `2× Real-ESRGAN` (`2048×1152→1080p`) + custom cloned puppy & narrator voices + matched Foley & 3-act acoustic BGM · [**Watch 1080p Final**](https://drive.google.com/file/d/16RDKTfZz-OFbTMYx-gqK-EtIJ7xgzjYM/view?usp=sharing) |
+| **Biscuit's Sunny Day** *(Stage 2 Final `14B` · `1080p @ 30 FPS`, `33.9 s`)* | [![Biscuit's Sunny Day — 3D Pixar Edition](assets/demo-biscuit-sunny-day.jpg)](https://drive.google.com/file/d/16RDKTfZz-OFbTMYx-gqK-EtIJ7xgzjYM/view?usp=sharing) | Un-distilled 20-step Wan 2.2 **14B** (`1024×576`) + Vulkan RIFE `15→30 FPS` + `2× Real-ESRGAN` (`2048×1152→1080p`) + custom cloned puppy & narrator voices + matched Foley & 3-act acoustic BGM · [**Watch 14B 1080p Final**](https://drive.google.com/file/d/16RDKTfZz-OFbTMYx-gqK-EtIJ7xgzjYM/view?usp=sharing) · [**Compare Low-VRAM `TI2V-5B` (`6–8 GB` VRAM) Edition**](https://drive.google.com/file/d/1-MKwhp2ZEscv2c_9ltfvBJjFVE8NwjDw/view?usp=sharing) |
 | **Sir Leo & the Dragon of Whispering Woods** *(Real-Time `30 FPS`, `63.0 s`)* | [![Sir Leo & the Dragon of Whispering Woods](assets/demo-knight-dragon-quest.jpg)](https://drive.google.com/file/d/1GpHUBmjtro7R2VPR2slaIKJ8RRjlv4Kt/view?usp=sharing) | 14-shot hybrid I2V + pixel-locked FLF2V medieval fantasy short (day → starry midnight camp → morning departure → fire hiccup → victory parade) · [**Watch Video**](https://drive.google.com/file/d/1GpHUBmjtro7R2VPR2slaIKJ8RRjlv4Kt/view?usp=sharing) · [**Browse All 26 Gate-0 Hero Stills**](https://drive.google.com/drive/folders/11b5HhdAPORNWZrpDc2uipgivuJ3QVR4f) |
 | **Mochi's Moonlit Garden v2** *(Real-Time `30 FPS`, `30.0 s`)* | [![Mochi's Moonlit Garden v2](assets/demo-mochi-moonlit-garden.jpg)](https://drive.google.com/file/d/163C6jByCrasNQ_aSGJX9qhnHBZh9iAsA/view?usp=sharing) | Continuity-locked Pixar 3D bedtime short demonstrating `1:3` proportional scale lock across cuts, warm fireflies, and smooth Vulkan RIFE `v4.26` interpolation · [**Watch Video**](https://drive.google.com/file/d/163C6jByCrasNQ_aSGJX9qhnHBZh9iAsA/view?usp=sharing) |
 
@@ -30,25 +30,27 @@ Click any thumbnail below to watch the full rendered MP4 on Google Drive:
 
 > **No API Keys Required**: Inside Antigravity, the entire pipeline runs with **$0 API keys** — hero photos use Antigravity's built-in `image-generator` subagent, video diffusion runs locally via Wan 2.2, interpolation/upscaling run locally via Vulkan RIFE & Real-ESRGAN, voices run locally via [`alif1383/voice_cloner`](https://github.com/alif1383/voice_cloner), SFX/BGM are CC0/procedural, and MP4 export runs locally via Edge/Chrome WebCodecs.
 >
-> **VRAM Is Not Additive**: Frame-Gen Studio runs **strictly one local GPU workload at a time** (ComfyUI unloads cleanly before RIFE, Real-ESRGAN, or `voice_cloner` runs), so a single **`16 GB VRAM` + `32 GB RAM`** desktop runs every component end-to-end.
+> **VRAM Is Not Additive**: Frame-Gen Studio runs **strictly one local GPU workload at a time** (ComfyUI unloads cleanly before RIFE, Real-ESRGAN, or `voice_cloner` runs), so **`6–8 GB VRAM` + `16 GB RAM`** runs the new **Low-VRAM `TI2V-5B`** pipeline end-to-end, while **`16 GB VRAM` + `32 GB RAM`** runs the full **14B** cinema master end-to-end.
 
 ### Minimum & Recommended Requirements Per Stage
 
-| Stage | Min VRAM | Min System RAM | Recommended | Disk Space | Notes |
+| Stage / Mode | Min VRAM | Min System RAM | Recommended | Disk Space | Notes |
 | :--- | :---: | :---: | :---: | :---: | :--- |
+| **Low-VRAM Mode — Wan 2.2 `TI2V-5B`** *(`832×480`, 20-step single-stage, `--low-vram`)* | **`6–8 GB`** | **`16 GB`** | `8–12 GB` VRAM · `16–24 GB` RAM | **`~18 GB`** | Built for lower-end laptops & GPUs (zero custom nodes; CPU UMT5 offload + `--lowvram` + RIFE `30 FPS` + `2× Real-ESRGAN`); Apple Silicon: **`16 GB`** unified |
 | **Stage 1 — Wan 2.2 14B FP8 Draft** *(`832×480`, 4-step LoRA, 49–81f)* | **`12 GB`** *(offloaded)* | **`24 GB`** | `16 GB` VRAM · `32 GB` RAM | `~36 GB` *(I2V)* · `~81 GB` *(All)* | Uses ComfyUI `--cache-none` + `VAEDecodeTiled`; dual-expert UNet + UMT5 offload via RAM |
 | **Stage 2 — Wan 2.2 14B FP8 Final** *(`1024×576`, 20-step, 81–97f)* | **`16 GB`** | **`32 GB`** | `16–24 GB+` VRAM · `32 GB+` RAM | Included above | Verified zero-OOM on 16 GB RX 9070 XT + 32 GB RAM; Apple Silicon: **`32 GB`** min (`48–64 GB` rec) unified |
 | **Optional — [Local Voice Cloning](https://github.com/alif1383/voice_cloner)** *([`alif1383/voice_cloner`](https://github.com/alif1383/voice_cloner), Chatterbox)* | **`4 GB`** *(or CPU)* | **`8 GB`** | `6–8 GB` VRAM · `16 GB` RAM | `~4–6 GB` | Turbo (350M) & Original (500M); runs sequentially before/after video diffusion |
 
 ### Install Tiers (Don't Download 81 GB Upfront)
 
-Pick the tier that matches your hardware and disk space:
+Pick the tier that matches your hardware and disk space (the agent checks `doctor --json` automatically and selects **Tier 1.5 Low-VRAM `TI2V-5B`** on machines with `< 12 GB` VRAM or `< 24 GB` RAM):
 
 | Tier | Disk Space | Recommended Hardware | Capabilities |
 | :--- | :---: | :--- | :--- |
 | **Tier 1 — Lite** | `~300 MB` | Any Windows, macOS, or Linux machine (`8–16 GB` RAM, `4 GB+` GPU or CPU) | Contact sheets & image sequences → Vulkan RIFE `60 FPS` → `2×` Real-ESRGAN → Themes/VFX/Audio → `1080p` WebCodecs MP4 (**zero Python/ComfyUI needed**) |
-| **Tier 2 — Standard AI Motion (Recommended)** | `~36 GB` | Discrete GPU with `16 GB+` VRAM (`NVIDIA RTX 30/40/50` CUDA, `AMD RX 7000/9000` ROCm, or `Apple Silicon 32 GB+` unified) + `32 GB` RAM | Everything in Tier 1 + ComfyUI + **Wan 2.2 14B I2V & FLF2V** + 4-step LightX2V LoRA |
-| **Tier 3 — Full Cinema + Talking-Head** | `~81 GB` | Same `16 GB+` VRAM GPU + `32 GB` RAM | Everything in Tier 2 + **Wan 2.2 T2V** + **Native Audio-Driven S2V-14B** + Wav2Vec2 |
+| **Tier 1.5 — Low-VRAM AI Motion (`Wan 2.2 TI2V-5B`)** | **`~18 GB`** | **`6–11 GB` VRAM GPUs** (`NVIDIA RTX 3060/4060/4070 8–12 GB`, `AMD RX 6600/7600`, or `Apple Silicon 16–24 GB` unified) + **`16 GB` RAM** | Everything in Tier 1 + ComfyUI + compact **Wan 2.2 TI2V-5B** (both T2V & I2V, `--low-vram` offload, ~3–4× faster than 14B, zero custom nodes!) |
+| **Tier 2 — Standard AI Motion (`Wan 2.2 14B I2V`, Recommended on 12–16 GB+)** | `~36 GB` | Discrete GPU with `12–16 GB+` VRAM (`NVIDIA RTX 30/40/50` CUDA, `AMD RX 7000/9000` ROCm, or `Apple Silicon 32 GB+` unified) + `24–32 GB` RAM | Everything in Tier 1 + ComfyUI + **Wan 2.2 14B FP8 I2V & pixel-locked FLF2V** + 4-step LightX2V LoRA |
+| **Tier 3 — Full Cinema + Talking-Head (`All 14B`)** | `~81 GB` | Discrete GPU `16 GB+` VRAM + `32 GB` RAM | Everything in Tier 2 + **Wan 2.2 14B T2V** + **Native Audio-Driven S2V-14B** + Wav2Vec2 |
 
 ### Cross-Platform GPU Matrix
 
@@ -78,13 +80,16 @@ Ask the agent:
 
 The agent follows `skills/frame-gen-setup/SKILL.md` automatically:
 1. Bootstraps `agy-node` and runs `doctor --json` to detect your GPU, browser, and free disk space.
-2. Asks which tier you want (**Lite / Standard I2V / Full Cinema**) and which high-capacity drive/directory to store models in (saved once in your OS config file so **all projects and conversations share one runtime** without duplicating 80 GB!).
+2. Asks which tier you want (**Lite / Low-VRAM TI2V-5B / Standard 14B I2V / Full Cinema**) — automatically recommending **Low-VRAM `TI2V-5B`** on machines with `< 12 GB` VRAM or `< 24 GB` RAM — and which high-capacity drive/directory to store models in (saved once in your OS config file so **all projects and conversations share one runtime** without duplicating 80 GB!).
 3. Runs the exact resumable setup commands:
    ```bash
    # Tier 1: Portable Vulkan RIFE + Real-ESRGAN (~300 MB)
    agy-node scripts/studio-cli.mjs framegen setup --engine all --with-upscaler
 
-   # Tier 2 (or --mode all for Tier 3): ComfyUI + auto-detected PyTorch GPU + Wan 2.2 weights
+   # Tier 1.5 (Lower-End 6-11 GB VRAM / 16 GB RAM): Compact Wan 2.2 TI2V-5B (~18 GB)
+   agy-node scripts/studio-cli.mjs videogen setup --mode ti2v-5b --gpu auto --runtime-dir "<your-large-drive>/frame-gen-runtime" --save-config
+
+   # OR Tier 2 (12-16 GB+ VRAM / 24-32 GB RAM; or --mode all for Tier 3): Wan 2.2 14B FP8
    agy-node scripts/studio-cli.mjs videogen setup --mode i2v --gpu auto --runtime-dir "<your-large-drive>/frame-gen-runtime" --save-config
    ```
 

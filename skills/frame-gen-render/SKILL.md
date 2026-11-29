@@ -24,6 +24,7 @@ Load this skill whenever authoring `projects/<id>/project.json` or running `rend
 
 | Shot Motion Type | Recommended Mode | Key Rules |
 | :--- | :--- | :--- |
+| **Lower-end GPUs (`6–11 GB` VRAM or `16–23 GB` RAM)** | **Low-VRAM Wan 2.2 `TI2V-5B`** (`model: "wan2.2-ti2v-5b"`, pass `--low-vram`) | Single-stage 5B dense model (`Wan22ImageToVideoLatent`, `832×480` mod-32, `steps: 20, cfg: 5.0, shift: 8.0`, `uni_pc`, NO 14B LightX2V LoRA, NO `endImage`). Runs `--lowvram` + CPU UMT5-XXL + tighter `VAEDecodeTiled`, followed by RIFE `15→30 FPS` + `2× Real-ESRGAN`! |
 | **Continuous travel, gallops, runs, side-tracking pans past buildings** | **Pure Single-Frame I2V** (`inputImage` ONLY, omit `endImage`) | Lets rigid landmarks pan smoothly off-screen at full speed with zero castle/cottage shrinking or morphing! Keep `shakePx: 0` on wide tracking shots. |
 | **In-place actions & dramatic state/lighting changes** | **Pixel-Locked FLF2V** (`inputImage` + `endImage`) | Keep background landmarks 100% pixel-locked at identical scale & position between `hero_0Na` and `hero_0Nb`. |
 | **Single-speaker human dialogue close-ups** | **Native Wan 2.2 S2V-14B** (`mode: "s2v"`, `inputImage` + `inputAudio`) | Unobstructed front-3/4 face, real-time length up to `97f` (`~6s`), auto-skips redundant post-pass lip-sync on Stage 2 Final! |
@@ -38,9 +39,9 @@ Load this skill whenever authoring `projects/<id>/project.json` or running `rend
 Always preview with `--dry-run --json` first, then run **Stage 1 Draft** before **Stage 2 Final**:
 
 ```bash
-# Stage 1 — Fast Draft (832x480, 4-step LoRA, fast directory-batch RIFE 30 FPS -> 720p MP4)
-agy-node scripts/studio-cli.mjs render --project <id> --stage draft --with-rife --dry-run --json
-agy-node scripts/studio-cli.mjs render --project <id> --stage draft --with-rife
+# Stage 1 — Fast Draft (832x480, 4-step LoRA on 14B OR add --low-vram for 6-11 GB TI2V-5B GPUs -> fast RIFE 30 FPS -> 720p MP4)
+agy-node scripts/studio-cli.mjs render --project <id> --stage draft --with-rife [--low-vram] --dry-run --json
+agy-node scripts/studio-cli.mjs render --project <id> --stage draft --with-rife [--low-vram]
 ```
 
 ### Mandatory User Review Gate
@@ -48,9 +49,9 @@ agy-node scripts/studio-cli.mjs render --project <id> --stage draft --with-rife
 2. Present the clickable `file:///` draft `.mp4` link to the user and **STOP & ASK** whether to revise anything or proceed to Stage 2 Final. **Never run Stage 2 unprompted.**
 
 ```bash
-# Stage 2 — Full-Quality 1080p Cinema Master (1024x576 20-step un-distilled Wan 2.2 -> RIFE 30 FPS -> 2x Real-ESRGAN 2048x1152 -> Filmic + Halation -> 1080p MP4)
-agy-node scripts/studio-cli.mjs render --project <id> --stage final [--skip-lipsync] --dry-run --json
-agy-node scripts/studio-cli.mjs render --project <id> --stage final [--skip-lipsync]
+# Stage 2 — Full-Quality 1080p Cinema Master (1024x576 20-step un-distilled 14B on 16 GB+ GPUs, OR add --low-vram for TI2V-5B on 6-11 GB GPUs -> RIFE 30 FPS -> 2x Real-ESRGAN -> Filmic + Halation -> 1080p MP4)
+agy-node scripts/studio-cli.mjs render --project <id> --stage final [--low-vram] [--skip-lipsync] --dry-run --json
+agy-node scripts/studio-cli.mjs render --project <id> --stage final [--low-vram] [--skip-lipsync]
 ```
 
 *(Note: 8 un-distilled 20-step `1024×576` shots + `2×` Real-ESRGAN take ~2–3 hours on a 16 GB discrete GPU; pass `--fast-lora` only if the user explicitly asks for faster 4-step `1080p` turnaround.)*

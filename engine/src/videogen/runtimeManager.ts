@@ -39,7 +39,7 @@ export type Wan22ModelCategory =
   | 'diffusion_models'
   | 'loras'
   | 'audio_encoders';
-export type Wan22ModelGroup = 'shared' | 't2v' | 'i2v' | 's2v';
+export type Wan22ModelGroup = 'shared' | 't2v' | 'i2v' | 's2v' | 'ti2v-5b';
 export type Wan22ModelRole =
   | 'text_encoder'
   | 'vae'
@@ -52,7 +52,9 @@ export type Wan22ModelRole =
   | 'i2v_lora_high_noise'
   | 'i2v_lora_low_noise'
   | 's2v_model'
-  | 's2v_audio_encoder';
+  | 's2v_audio_encoder'
+  | 'ti2v_5b_model'
+  | 'ti2v_5b_vae';
 
 export interface Wan22ModelSpec {
   readonly id: Wan22ModelRole;
@@ -88,7 +90,36 @@ export const WAN22_MODEL_FILENAMES = {
   i2vLoraLowNoise: 'wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors',
   s2vModel: 'wan2.2_s2v_14B_fp8_scaled.safetensors',
   s2vAudioEncoder: 'wav2vec2_large_english_fp16.safetensors',
+  ti2v5bModel: 'wan2.2_ti2v_5B_fp16.safetensors',
+  ti2v5bVae: 'wan2.2_vae.safetensors',
 } as const;
+
+/**
+ * Verified HuggingFace catalog for the lower-VRAM Wan 2.2 TI2V-5B dense model
+ * (single-stage 5B UNet + high-compression 16x16x4 Wan 2.2 VAE — fits 6-8 GB VRAM + 16 GB RAM).
+ */
+export const WAN22_TI2V_5B_CATALOG: readonly Wan22ModelSpec[] = [
+  {
+    id: 'ti2v_5b_model',
+    group: 'ti2v-5b',
+    category: 'diffusion_models',
+    filename: WAN22_MODEL_FILENAMES.ti2v5bModel,
+    relativePath: `diffusion_models/${WAN22_MODEL_FILENAMES.ti2v5bModel}`,
+    url: `${HF_WAN22_BASE}/diffusion_models/${WAN22_MODEL_FILENAMES.ti2v5bModel}`,
+    approximateBytes: 9_999_658_848,
+    description: 'Wan 2.2 TI2V 5B FP16 dense text/image-to-video model (Low-VRAM 6-8 GB mode)',
+  },
+  {
+    id: 'ti2v_5b_vae',
+    group: 'ti2v-5b',
+    category: 'vae',
+    filename: WAN22_MODEL_FILENAMES.ti2v5bVae,
+    relativePath: `vae/${WAN22_MODEL_FILENAMES.ti2v5bVae}`,
+    url: `${HF_WAN22_BASE}/vae/${WAN22_MODEL_FILENAMES.ti2v5bVae}`,
+    approximateBytes: 1_409_400_960,
+    description: 'Wan 2.2 high-compression (16x16x4, 48-ch) video VAE required by Wan 2.2 TI2V-5B',
+  },
+] as const;
 
 /**
  * Verified HuggingFace catalog of all 10 Wan 2.2 14B FP8 + LightX2V 4-step LoRA files
@@ -409,6 +440,10 @@ export interface Wan22ModelInspection {
   t2v: ModelGroupInspection;
   i2v: ModelGroupInspection;
   s2v: ModelGroupInspection;
+  /** Optional low-VRAM Wan 2.2 TI2V-5B model + Wan 2.2 VAE group inspection. */
+  ti2v5b?: ModelGroupInspection;
+  /** True when UMT5-XXL text encoder + Wan 2.2 TI2V-5B model + Wan 2.2 VAE are installed. */
+  ti2v5bReady?: boolean;
   /** Modes with all required shared + mode weights installed (including LoRAs for T2V/I2V and audio encoder for S2V). */
   readyModes: VideoGenMode[];
   /** Modes with shared + mode diffusion models (and audio encoder for S2V) installed (usable with `useLightningLora: false`). */
@@ -487,6 +522,9 @@ export function inspectInstalledWan22Models(
   const t2v = inspectModelGroup(modelsDir, t2vSpecs, minSizeBytes);
   const i2v = inspectModelGroup(modelsDir, i2vSpecs, minSizeBytes);
   const s2v = inspectModelGroup(modelsDir, s2vSpecs, minSizeBytes);
+  const ti2v5b = inspectModelGroup(modelsDir, WAN22_TI2V_5B_CATALOG, minSizeBytes);
+  const textEncoderInstalled = shared.installed.some((entry) => entry.spec.id === 'text_encoder');
+  const ti2v5bReady = textEncoderInstalled && ti2v5b.complete;
 
   const readyModes: VideoGenMode[] = [];
   if (shared.complete && t2v.complete) {
@@ -528,6 +566,8 @@ export function inspectInstalledWan22Models(
     t2v,
     i2v,
     s2v,
+    ti2v5b,
+    ti2v5bReady,
     readyModes,
     baseReadyModes,
     installedFiles,
@@ -803,7 +843,7 @@ export async function probeVideoGenRuntime(
 /* Resumable Setup & Model Downloader                                         */
 /* -------------------------------------------------------------------------- */
 
-export type VideoGenSetupMode = VideoGenMode | 'all';
+export type VideoGenSetupMode = VideoGenMode | 'ti2v-5b' | 'all';
 
 export interface DownloadFileOptions {
   url: string;
@@ -867,6 +907,10 @@ export interface SetupVideoGenRuntimeResult {
  * `t2v_lora_high_noise` for 4-step LightX2V draft acceleration.
  */
 export function getWan22SpecsForMode(mode: VideoGenSetupMode): Wan22ModelSpec[] {
+  if (mode === 'ti2v-5b') {
+    const textEncoder = WAN22_MODEL_CATALOG.find((spec) => spec.id === 'text_encoder');
+    return [...(textEncoder ? [textEncoder] : []), ...WAN22_TI2V_5B_CATALOG];
+  }
   return WAN22_MODEL_CATALOG.filter((spec) => {
     if (spec.group === 'shared') return true;
     if (mode === 'all') return true;

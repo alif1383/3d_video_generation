@@ -66,7 +66,7 @@ export interface HeadlessExportOptions {
   hud?: boolean;
   /** Explicit Chromium/Edge executable path override. */
   browserBin?: string;
-  /** Maximum export wait timeout in milliseconds (default: 180_000). */
+  /** Maximum export wait timeout in milliseconds (default: 600_000). */
   timeoutMs?: number;
   /** Prefer Vite middleware server even if `dist/index.html` exists. */
   preferVite?: boolean;
@@ -382,7 +382,7 @@ export async function runHeadlessBrowserExport(
   const startMs = performance.now();
   const resolution = resolveExportResolution(options.resolution ?? '1080p');
   const fps = clampExportFps(options.fps ?? 30, 30);
-  const timeoutMs = options.timeoutMs ?? 180_000;
+  const timeoutMs = options.timeoutMs ?? 600_000;
 
   const browserPath = findChromiumBrowser({ browserBin: options.browserBin });
   if (!browserPath) {

@@ -1,4 +1,5 @@
 import { existsSync, statfsSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {
   readStudioUserConfig,
@@ -59,6 +60,10 @@ export interface StudioDoctorReport {
     browserAvailable: boolean;
   };
   hardware: HardwareProfile;
+  /** Total system RAM detected in GiB (rounded to 1 decimal). */
+  systemRamGb: number;
+  /** True when the machine has < 12 GB VRAM or < 24 GB system RAM and should default to Wan 2.2 TI2V-5B low-VRAM mode. */
+  recommendLowVramMode: boolean;
   paths: {
     repoRoot: string;
     configPath: string;
@@ -86,6 +91,7 @@ export interface StudioDoctorReport {
       t2vReady: boolean;
       i2vReady: boolean;
       s2vReady: boolean;
+      ti2v5bReady: boolean;
       installedBytes: number;
     };
   };
@@ -95,6 +101,7 @@ export interface StudioDoctorReport {
   };
   tiers: {
     liteReady: boolean;
+    lowVram5bReady: boolean;
     standardI2vReady: boolean;
     fullCinemaReady: boolean;
   };
@@ -207,8 +214,10 @@ export async function runStudioDoctor(
     ...models.t2v.installed,
     ...models.i2v.installed,
     ...models.s2v.installed,
+    ...(models.ti2v5b?.installed ?? []),
   ];
   const installedBytes = allInstalled.reduce((sum, item) => sum + item.sizeBytes, 0);
+  const ti2v5bReady = Boolean(models.ti2v5bReady);
 
   const vcResolved = resolveVoiceClonerBin({
     repoRoot,
@@ -225,9 +234,18 @@ export async function runStudioDoctor(
   const geminiApiKeyConfigured = geminiKey !== undefined;
 
   const disk = measureDiskSpace(rtPaths.runtimeDir);
+  const systemRamGb = Number((os.totalmem() / 1024 ** 3).toFixed(1));
+  const detectedVramGb =
+    torchProbe.vramMb !== undefined
+      ? torchProbe.vramMb / 1024
+      : hardware.vramGb;
+  const recommendLowVramMode =
+    (detectedVramGb !== undefined && detectedVramGb < 12) || systemRamGb < 24;
 
   const liteReady =
     browserPath !== null && (tntwiseRifeInstalled || nihuiRifeInstalled) && realesrganInstalled;
+  const lowVram5bReady =
+    liteReady && comfyInstalled && torchProbe.available && ti2v5bReady;
   const standardI2vReady =
     liteReady && comfyInstalled && torchProbe.available && models.shared.complete && models.i2v.complete;
   const fullCinemaReady = standardI2vReady && models.t2v.complete && models.s2v.complete;
@@ -241,16 +259,25 @@ export async function runStudioDoctor(
       'Install Microsoft Edge or Google Chrome (or set STUDIO_BROWSER_BIN) for zero-FFmpeg WebCodecs MP4 export.',
     );
   }
-  if (!comfyInstalled || !torchProbe.available || !models.i2v.complete) {
+  if (!comfyInstalled || !torchProbe.available || (!models.i2v.complete && !ti2v5bReady)) {
     if (!uvAvailable) {
       nextSteps.push(
         'Install uv (https://docs.astral.sh/uv/getting-started/installation/) for isolated Python 3.13 ComfyUI setup.',
       );
     }
-    nextSteps.push(
-      `videogen setup --mode i2v --gpu auto --runtime-dir "${rtPaths.runtimeDir}" --save-config`,
-    );
-  } else if (!models.s2v.complete || !models.t2v.complete) {
+    if (recommendLowVramMode) {
+      nextSteps.push(
+        `Low-VRAM / compact system detected (${detectedVramGb !== undefined ? `${detectedVramGb.toFixed(1)} GB VRAM` : 'unknown VRAM'}, ${systemRamGb} GB RAM) -> videogen setup --mode ti2v-5b --gpu auto --runtime-dir "${rtPaths.runtimeDir}" --save-config`,
+      );
+    } else {
+      nextSteps.push(
+        `videogen setup --mode i2v --gpu auto --runtime-dir "${rtPaths.runtimeDir}" --save-config`,
+      );
+      nextSteps.push(
+        `(Optional Low-VRAM 6-8 GB GPU / fast mode) videogen setup --mode ti2v-5b --gpu auto --runtime-dir "${rtPaths.runtimeDir}" --save-config`,
+      );
+    }
+  } else if (!recommendLowVramMode && (!models.s2v.complete || !models.t2v.complete)) {
     nextSteps.push(
       `(Optional Tier 3) videogen setup --mode all --gpu auto --runtime-dir "${rtPaths.runtimeDir}"`,
     );
@@ -276,6 +303,8 @@ export async function runStudioDoctor(
       browserAvailable: browserPath !== null,
     },
     hardware,
+    systemRamGb,
+    recommendLowVramMode,
     paths: {
       repoRoot,
       configPath,
@@ -303,6 +332,7 @@ export async function runStudioDoctor(
         t2vReady: models.t2v.complete,
         i2vReady: models.i2v.complete,
         s2vReady: models.s2v.complete,
+        ti2v5bReady,
         installedBytes,
       },
     },
@@ -312,6 +342,7 @@ export async function runStudioDoctor(
     },
     tiers: {
       liteReady,
+      lowVram5bReady,
       standardI2vReady,
       fullCinemaReady,
     },

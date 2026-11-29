@@ -3875,7 +3875,7 @@ async function createS2VRenderFixture(
 describe('Stage 16b CLI: Wan 2.2 S2V-14B wiring (videogen & render)', () => {
   it('documents S2V flags in formatCliHelp() and parses s2v / --audio / --auto-s2v CLI flags', () => {
     const help = formatCliHelp();
-    expect(help).toContain('videogen setup [--mode t2v|i2v|s2v|all]');
+    expect(help).toContain('videogen setup [--mode t2v|i2v|s2v|ti2v-5b|all]');
     expect(help).toContain('--mode <t2v|i2v|s2v>');
     expect(help).toContain('[--audio <path>]');
     expect(help).toContain('[--auto-s2v]');

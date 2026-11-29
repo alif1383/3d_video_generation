@@ -25,6 +25,36 @@ export interface ComfyWorkflowNode {
 
 export type ComfyWorkflowGraph = Record<string, ComfyWorkflowNode>;
 
+export const WAN22_TI2V_5B_MODEL_ID = 'wan2.2-ti2v-5b';
+
+/**
+ * Returns `true` when `model` selects the compact single-stage Wan 2.2 TI2V-5B model
+ * (e.g. `'wan2.2-ti2v-5b'`, `'ti2v-5b'`, `'ti2v5b'`, `'5b'`, or the safetensors filename).
+ */
+export function isWan22Ti2v5bModel(model?: string): boolean {
+  if (typeof model !== 'string') return false;
+  const normalized = model.trim().toLowerCase();
+  if (normalized.length === 0) return false;
+  return (
+    normalized === WAN22_TI2V_5B_MODEL_ID ||
+    normalized === 'wan22-ti2v-5b' ||
+    normalized === 'ti2v-5b' ||
+    normalized === 'ti2v5b' ||
+    normalized === '5b' ||
+    (normalized.includes('ti2v') && normalized.includes('5b'))
+  );
+}
+
+/**
+ * Snap a dimension to the nearest multiple of 32 in `[256, 2048]` required by ComfyUI's
+ * stock `Wan22ImageToVideoLatent` node (`step=32`).
+ * Standard studio dimensions (`832x480`, `1024x576`, `1280x704`) are already exact multiples of 32.
+ */
+export function snapTi2v5bDimension(dim: number): number {
+  const rounded = Math.round(dim / 32) * 32;
+  return Math.max(256, Math.min(2048, rounded));
+}
+
 export interface Wan22ModelFilenameOverrides {
   highNoiseUnet?: string;
   lowNoiseUnet?: string;
@@ -33,6 +63,8 @@ export interface Wan22ModelFilenameOverrides {
   s2vUnet?: string;
   s2vLora?: string;
   audioEncoder?: string;
+  ti2v5bUnet?: string;
+  ti2v5bVae?: string;
   textEncoder?: string;
   vae?: string;
 }
@@ -56,8 +88,13 @@ export interface BuildWan22WorkflowOptions {
   uploadedAudioName?: string;
   /** Optional custom model filenames in ComfyUI's `models/` subdirectories. */
   models?: Wan22ModelFilenameOverrides;
-  /** Optional `VAEDecodeTiled` tuning parameters (defaults: 256 / 64 / 128 / 8). */
+  /** Optional `VAEDecodeTiled` tuning parameters (defaults: 256 / 64 / 128 / 8, or 128 / 64 / 32 / 8 when `lowVram` is true). */
   tiledVaeOptions?: Wan22TiledVaeOptions;
+  /**
+   * Low-VRAM mode for 6-11 GB GPUs: offloads UMT5-XXL `CLIPLoader` onto CPU RAM (`device: 'cpu'`)
+   * and uses tighter spatial/temporal `VAEDecodeTiled` tiling (`128 / 64 / 32 / 8`).
+   */
+  lowVram?: boolean;
 }
 
 export interface BuiltWan22Workflow {
@@ -225,6 +262,12 @@ const DEFAULT_TILED_VAE: Required<Wan22TiledVaeOptions> = {
   temporalSize: 128,
   temporalOverlap: 8,
 };
+const LOW_VRAM_TILED_VAE: Required<Wan22TiledVaeOptions> = {
+  tileSize: 128,
+  overlap: 64,
+  temporalSize: 32,
+  temporalOverlap: 8,
+};
 
 interface ResolvedCommonParams {
   prompt: string;
@@ -239,6 +282,8 @@ interface ResolvedCommonParams {
   seed: number;
   useLightningLora: boolean;
   tiledVae: boolean;
+  lowVram: boolean;
+  clipDevice: 'default' | 'cpu';
   filenamePrefix: string;
   tiledVaeOptions: Required<Wan22TiledVaeOptions>;
 }
@@ -304,11 +349,15 @@ function resolveCommonWorkflowParams(
     config.negativePrompt !== undefined ? config.negativePrompt : DEFAULT_NEGATIVE_PROMPT;
   const filenamePrefix = options.filenamePrefix?.trim() || 'framegen_wan22';
 
+  const lowVram = options.lowVram === true;
+  const clipDevice: 'default' | 'cpu' = lowVram ? 'cpu' : 'default';
+  const defaultTiled = lowVram ? LOW_VRAM_TILED_VAE : DEFAULT_TILED_VAE;
+
   const tiledVaeOptions: Required<Wan22TiledVaeOptions> = {
-    tileSize: options.tiledVaeOptions?.tileSize ?? DEFAULT_TILED_VAE.tileSize,
-    overlap: options.tiledVaeOptions?.overlap ?? DEFAULT_TILED_VAE.overlap,
-    temporalSize: options.tiledVaeOptions?.temporalSize ?? DEFAULT_TILED_VAE.temporalSize,
-    temporalOverlap: options.tiledVaeOptions?.temporalOverlap ?? DEFAULT_TILED_VAE.temporalOverlap,
+    tileSize: options.tiledVaeOptions?.tileSize ?? defaultTiled.tileSize,
+    overlap: options.tiledVaeOptions?.overlap ?? defaultTiled.overlap,
+    temporalSize: options.tiledVaeOptions?.temporalSize ?? defaultTiled.temporalSize,
+    temporalOverlap: options.tiledVaeOptions?.temporalOverlap ?? defaultTiled.temporalOverlap,
   };
 
   return {
@@ -324,6 +373,8 @@ function resolveCommonWorkflowParams(
     seed,
     useLightningLora,
     tiledVae,
+    lowVram,
+    clipDevice,
     filenamePrefix,
     tiledVaeOptions,
   };
@@ -349,7 +400,7 @@ function buildDualExpertWan22Graph(
       inputs: {
         clip_name: modelNames.textEncoder,
         type: 'wan',
-        device: 'default',
+        device: params.clipDevice,
       },
       _meta: { title: 'Load Wan UMT5-XXL Text Encoder' },
     },
@@ -605,6 +656,12 @@ function buildDualExpertWan22Graph(
  * Zero custom nodes required.
  */
 export function buildWan22T2vWorkflow(options: BuildWan22WorkflowOptions): BuiltWan22Workflow {
+  if (isWan22Ti2v5bModel(options.config.model)) {
+    return buildWan22Ti2v5bWorkflow({
+      ...options,
+      config: { ...options.config, mode: 't2v' },
+    });
+  }
   const params = resolveCommonWorkflowParams(options);
   return buildDualExpertWan22Graph('t2v', params, {
     highNoiseUnet: options.models?.highNoiseUnet ?? WAN22_MODEL_FILENAMES.t2vHighNoise,
@@ -622,6 +679,12 @@ export function buildWan22T2vWorkflow(options: BuildWan22WorkflowOptions): Built
  * Zero custom nodes required.
  */
 export function buildWan22I2vWorkflow(options: BuildWan22WorkflowOptions): BuiltWan22Workflow {
+  if (isWan22Ti2v5bModel(options.config.model)) {
+    return buildWan22Ti2v5bWorkflow({
+      ...options,
+      config: { ...options.config, mode: 'i2v' },
+    });
+  }
   const rawImage =
     options.uploadedImageName !== undefined ? options.uploadedImageName : options.config.inputImage;
   const resolvedImage = typeof rawImage === 'string' ? rawImage.trim() : '';
@@ -707,7 +770,7 @@ export function buildWan22S2vWorkflow(options: BuildWan22WorkflowOptions): Built
       inputs: {
         clip_name: modelNames.textEncoder,
         type: 'wan',
-        device: 'default',
+        device: params.clipDevice,
       },
       _meta: { title: 'Load Wan UMT5-XXL Text Encoder' },
     },
@@ -886,12 +949,272 @@ export function buildWan22S2vWorkflow(options: BuildWan22WorkflowOptions): Built
 }
 
 /**
- * Convenience dispatcher selecting `buildWan22T2vWorkflow`, `buildWan22I2vWorkflow`,
- * or `buildWan22S2vWorkflow` based on `options.config.mode`.
+ * Build a pure, stock-node ComfyUI 0.46.0 API workflow graph for **Wan 2.2 TI2V-5B**
+ * (compact single-stage 5B dense Text/Image-to-Video model for lower-VRAM 6-8 GB GPUs & 16 GB RAM).
+ *
+ * Uses verified stock ComfyUI nodes only (ZERO custom nodes):
+ * - `CLIPLoader` (`umt5_xxl_fp8_e4m3fn_scaled.safetensors`, `device: 'cpu'` when `lowVram` is true)
+ * - `CLIPTextEncode` (positive & negative)
+ * - `VAELoader` (`wan2.2_vae.safetensors` — 16x16x4 high-compression 48-ch VAE)
+ * - `UNETLoader` (`wan2.2_ti2v_5B_fp16.safetensors`, single dense model — no dual-expert swap, no 14B LoRA)
+ * - `ModelSamplingSD3` (`shift: 8.0`)
+ * - Optional `LoadImage` (I2V) -> `Wan22ImageToVideoLatent` (`width`/`height` mod-32, `length: 4k+1`)
+ * - `KSampler` (`uni_pc` / `simple`, `steps: 20`, `cfg: 5.0`, `denoise: 1.0`)
+ * - `VAEDecodeTiled` (or `VAEDecode`) -> `SaveImage`
+ */
+export function buildWan22Ti2v5bWorkflow(options: BuildWan22WorkflowOptions): BuiltWan22Workflow {
+  const { config } = options;
+  if (config.mode === 's2v') {
+    throw new Error(
+      'Wan 2.2 TI2V-5B supports mode="t2v" and mode="i2v" only. Speech-to-Video (mode="s2v") requires the Wan 2.2 S2V-14B model.',
+    );
+  }
+
+  let resolvedImage: string | undefined;
+  if (config.mode === 'i2v') {
+    const rawImage =
+      options.uploadedImageName !== undefined ? options.uploadedImageName : config.inputImage;
+    const trimmed = typeof rawImage === 'string' ? rawImage.trim() : '';
+    if (trimmed.length === 0) {
+      throw new Error(
+        'Wan 2.2 TI2V-5B I2V workflow requires a non-empty uploadedImageName (or config.inputImage) for LoadImage',
+      );
+    }
+    resolvedImage = trimmed;
+  }
+
+  const prompt = typeof config.prompt === 'string' ? config.prompt.trim() : '';
+  if (prompt.length === 0) {
+    throw new Error('Wan 2.2 TI2V-5B workflow requires a non-empty prompt');
+  }
+  if (!isValidVideoGenDimension(config.width)) {
+    throw new RangeError(
+      `VideoGen width must be an integer divisible by 16 in [256, 2048], received ${String(config.width)}`,
+    );
+  }
+  if (!isValidVideoGenDimension(config.height)) {
+    throw new RangeError(
+      `VideoGen height must be an integer divisible by 16 in [256, 2048], received ${String(config.height)}`,
+    );
+  }
+  if (!Number.isFinite(config.frames) || config.frames <= 0) {
+    throw new RangeError(
+      `VideoGen frames must be a positive finite number, received ${String(config.frames)}`,
+    );
+  }
+
+  const width = snapTi2v5bDimension(config.width);
+  const height = snapTi2v5bDimension(config.height);
+  const frames = normalizeWanFrameCount(config.frames);
+  const tiledVae = config.tiledVae !== false;
+  const lowVram = options.lowVram === true;
+  const clipDevice: 'default' | 'cpu' = lowVram ? 'cpu' : 'default';
+
+  const steps = config.steps ?? 20;
+  if (!Number.isInteger(steps) || steps < 1) {
+    throw new RangeError(
+      `Wan 2.2 TI2V-5B sampling requires an integer steps >= 1, received ${String(steps)}`,
+    );
+  }
+
+  const cfg = config.cfg ?? 5.0;
+  if (!Number.isFinite(cfg) || cfg < 0) {
+    throw new RangeError(`VideoGen cfg must be a non-negative finite number, received ${String(cfg)}`);
+  }
+
+  const shift = config.shift ?? 8.0;
+  if (!Number.isFinite(shift) || shift < 0) {
+    throw new RangeError(
+      `VideoGen shift must be a non-negative finite number, received ${String(shift)}`,
+    );
+  }
+
+  const rawSeed = config.seed ?? DEFAULT_SEED;
+  if (!Number.isFinite(rawSeed)) {
+    throw new RangeError(`VideoGen seed must be a finite number, received ${String(rawSeed)}`);
+  }
+  const seed = Math.floor(Math.abs(rawSeed));
+
+  const negativePrompt =
+    config.negativePrompt !== undefined ? config.negativePrompt : DEFAULT_NEGATIVE_PROMPT;
+  const filenamePrefix = options.filenamePrefix?.trim() || 'framegen_wan22_ti2v5b';
+
+  const tiledDefaults: Required<Wan22TiledVaeOptions> = lowVram
+    ? LOW_VRAM_TILED_VAE
+    : { tileSize: 256, overlap: 64, temporalSize: 64, temporalOverlap: 8 };
+  const tiledVaeOptions: Required<Wan22TiledVaeOptions> = {
+    tileSize: options.tiledVaeOptions?.tileSize ?? tiledDefaults.tileSize,
+    overlap: options.tiledVaeOptions?.overlap ?? tiledDefaults.overlap,
+    temporalSize: options.tiledVaeOptions?.temporalSize ?? tiledDefaults.temporalSize,
+    temporalOverlap: options.tiledVaeOptions?.temporalOverlap ?? tiledDefaults.temporalOverlap,
+  };
+
+  const modelNames = {
+    unet:
+      options.models?.ti2v5bUnet ??
+      options.models?.highNoiseUnet ??
+      WAN22_MODEL_FILENAMES.ti2v5bModel,
+    vae: options.models?.ti2v5bVae ?? options.models?.vae ?? WAN22_MODEL_FILENAMES.ti2v5bVae,
+    textEncoder: options.models?.textEncoder ?? WAN22_MODEL_FILENAMES.textEncoder,
+  };
+
+  const workflow: ComfyWorkflowGraph = {
+    '1': {
+      class_type: 'CLIPLoader',
+      inputs: {
+        clip_name: modelNames.textEncoder,
+        type: 'wan',
+        device: clipDevice,
+      },
+      _meta: { title: 'Load Wan UMT5-XXL Text Encoder' },
+    },
+    '2': {
+      class_type: 'CLIPTextEncode',
+      inputs: {
+        text: prompt,
+        clip: ['1', 0] satisfies ComfyNodeLink,
+      },
+      _meta: { title: 'CLIP Text Encode (Positive)' },
+    },
+    '3': {
+      class_type: 'CLIPTextEncode',
+      inputs: {
+        text: negativePrompt,
+        clip: ['1', 0] satisfies ComfyNodeLink,
+      },
+      _meta: { title: 'CLIP Text Encode (Negative)' },
+    },
+    '4': {
+      class_type: 'VAELoader',
+      inputs: {
+        vae_name: modelNames.vae,
+      },
+      _meta: { title: 'Load Wan 2.2 High-Compression Video VAE (5B)' },
+    },
+    '5': {
+      class_type: 'UNETLoader',
+      inputs: {
+        unet_name: modelNames.unet,
+        weight_dtype: 'default',
+      },
+      _meta: { title: 'Load Wan 2.2 TI2V-5B Dense Model (Low-VRAM)' },
+    },
+    '6': {
+      class_type: 'ModelSamplingSD3',
+      inputs: {
+        model: ['5', 0] satisfies ComfyNodeLink,
+        shift,
+      },
+      _meta: { title: 'ModelSamplingSD3 (Wan 2.2 TI2V-5B)' },
+    },
+  };
+
+  if (resolvedImage) {
+    workflow['7'] = {
+      class_type: 'LoadImage',
+      inputs: {
+        image: resolvedImage,
+      },
+      _meta: { title: 'Load Start Image (TI2V-5B I2V)' },
+    };
+  }
+
+  workflow['8'] = {
+    class_type: 'Wan22ImageToVideoLatent',
+    inputs: {
+      vae: ['4', 0] satisfies ComfyNodeLink,
+      width,
+      height,
+      length: frames,
+      batch_size: 1,
+      ...(resolvedImage ? { start_image: ['7', 0] satisfies ComfyNodeLink } : {}),
+    },
+    _meta: {
+      title: resolvedImage
+        ? 'Wan22ImageToVideoLatent (TI2V-5B I2V)'
+        : 'Wan22ImageToVideoLatent (TI2V-5B T2V)',
+    },
+  };
+
+  workflow['9'] = {
+    class_type: 'KSampler',
+    inputs: {
+      model: ['6', 0] satisfies ComfyNodeLink,
+      seed,
+      steps,
+      cfg,
+      sampler_name: 'uni_pc',
+      scheduler: 'simple',
+      positive: ['2', 0] satisfies ComfyNodeLink,
+      negative: ['3', 0] satisfies ComfyNodeLink,
+      latent_image: ['8', 0] satisfies ComfyNodeLink,
+      denoise: 1.0,
+    },
+    _meta: { title: 'KSampler (Wan 2.2 TI2V-5B)' },
+  };
+
+  if (tiledVae) {
+    workflow['10'] = {
+      class_type: 'VAEDecodeTiled',
+      inputs: {
+        samples: ['9', 0] satisfies ComfyNodeLink,
+        vae: ['4', 0] satisfies ComfyNodeLink,
+        tile_size: tiledVaeOptions.tileSize,
+        overlap: tiledVaeOptions.overlap,
+        temporal_size: tiledVaeOptions.temporalSize,
+        temporal_overlap: tiledVaeOptions.temporalOverlap,
+      },
+      _meta: { title: 'VAEDecodeTiled (Low-VRAM Safe)' },
+    };
+  } else {
+    workflow['10'] = {
+      class_type: 'VAEDecode',
+      inputs: {
+        samples: ['9', 0] satisfies ComfyNodeLink,
+        vae: ['4', 0] satisfies ComfyNodeLink,
+      },
+      _meta: { title: 'VAEDecode' },
+    };
+  }
+
+  const saveNodeId = '11';
+  workflow[saveNodeId] = {
+    class_type: 'SaveImage',
+    inputs: {
+      images: ['10', 0] satisfies ComfyNodeLink,
+      filename_prefix: filenamePrefix,
+    },
+    _meta: { title: 'Save Lossless PNG Frames' },
+  };
+
+  return {
+    workflow,
+    mode: config.mode,
+    width,
+    height,
+    frames,
+    steps,
+    splitStep: 0,
+    cfg,
+    shift,
+    seed,
+    useLightningLora: false,
+    tiledVae,
+    saveNodeId,
+    filenamePrefix,
+  };
+}
+
+/**
+ * Convenience dispatcher selecting `buildWan22Ti2v5bWorkflow`, `buildWan22T2vWorkflow`,
+ * `buildWan22I2vWorkflow`, or `buildWan22S2vWorkflow` based on `options.config.mode` and `model`.
  */
 export function buildWan22Workflow(options: BuildWan22WorkflowOptions): BuiltWan22Workflow {
   if (options.config.mode === 's2v') {
     return buildWan22S2vWorkflow(options);
+  }
+  if (isWan22Ti2v5bModel(options.config.model)) {
+    return buildWan22Ti2v5bWorkflow(options);
   }
   if (options.config.mode === 'i2v') {
     return buildWan22I2vWorkflow(options);

@@ -15,7 +15,10 @@ You are the turnkey **Frame-Gen Studio Director**. Follow the plugin's **Three-G
 ## Phase 0 — Bootstrap & Preflight (`doctor`)
 1. Bootstrap `agy-node` and resolve `<workspace>` using `<plugin-root>/scripts/bootstrap-node.cmd` (Windows) or `bootstrap-node.sh` (macOS/Linux) with `<plugin-root>/scripts/ensure_engine.mjs`.
 2. Run `agy-node scripts/studio-cli.mjs doctor --json` (or `pnpm studio doctor --json` if `node_modules` is present).
-3. If the user's requested video needs missing tools (e.g., Vulkan RIFE/Real-ESRGAN, ComfyUI/Wan 2.2 I2V/S2V, or local `voice_cloner`), load `skills/frame-gen-setup/SKILL.md` and walk the user through setup before starting production.
+3. **Check Hardware Tier (`hardware.vramGb`, `systemRamGb`, `recommendLowVramMode`)**:
+   - If `recommendLowVramMode === true` (`6–11 GB` VRAM or `16–23 GB` RAM), automatically select **Low-VRAM Mode (`Wan 2.2 TI2V-5B`)**: set up via `videogen setup --mode ti2v-5b --gpu auto --save-config` (`~18 GB` disk), skip FLF2V `endImage` stills (generate single Start hero stills per shot since TI2V-5B uses `start_image` only), and pass `--low-vram` to `videogen generate` / `render`.
+   - On `12–16 GB+` VRAM & `24–32 GB+` RAM systems, use the standard **Wan 2.2 14B FP8** pipeline (Draft 4-step LoRA → Final 20-step un-distilled, with full FLF2V & native S2V-14B support).
+4. If the user's requested video needs missing tools (e.g., Vulkan RIFE/Real-ESRGAN, ComfyUI/Wan 2.2 TI2V-5B or 14B, or local `voice_cloner`), load `skills/frame-gen-setup/SKILL.md` and walk the user through setup before starting production.
 
 ## Phase 1 — Gate 0: Storyboard & Hero Stills (`frame-gen-hero-staging`)
 1. Load `skills/frame-gen-hero-staging/SKILL.md`.
@@ -31,11 +34,11 @@ You are the turnkey **Frame-Gen Studio Director**. Follow the plugin's **Three-G
 
 ## Phase 3 — Stage 1 Fast Draft (`frame-gen-render`)
 1. Load `skills/frame-gen-render/SKILL.md`.
-2. Author `projects/<id>/project.json` and run `render --project <id> --stage draft --with-rife --dry-run --json` first to verify exact resolution, `4k+1` frame counts, and audio track paths.
-3. Run `render --project <id> --stage draft --with-rife` (1 local GPU job at a time).
+2. Author `projects/<id>/project.json` and run `render --project <id> --stage draft --with-rife [--low-vram] --dry-run --json` first to verify exact resolution, `4k+1` frame counts, and audio track paths.
+3. Run `render --project <id> --stage draft --with-rife [--low-vram]` (1 local GPU job at a time; include `--low-vram` automatically whenever `recommendLowVramMode === true` or only `ti2v-5b` is installed).
 4. **Watch and listen to the exported draft `.mp4` via `read_file`**. Fix any audio-sync or framing issue immediately, then present the draft and **STOP & ASK** whether the user wants adjustments or to finalize at Stage 2 (`1080p`).
 
 ## Phase 4 — Stage 2 Final `1080p` Cinema Master (Only After Approval)
 1. Pass `--skip-lipsync` automatically for animals, creatures, or non-human characters.
-2. Run `render --project <id> --stage final [--skip-lipsync]` (`1024×576` 20-step un-distilled Wan 2.2 → Vulkan RIFE `v4.26 M=1` → `2× Real-ESRGAN` `2048×1152` → Filmic ACES S-curve + halation → `1080p @ 30 FPS` MP4).
+2. Run `render --project <id> --stage final [--low-vram] [--skip-lipsync]` (`1024×576` 20-step un-distilled Wan 2.2 14B on 16 GB+ GPUs, or `--low-vram` Wan 2.2 TI2V-5B on 6–11 GB GPUs → Vulkan RIFE `v4.26 M=1` → `2× Real-ESRGAN` → Filmic ACES S-curve + halation → `1080p @ 30 FPS` MP4).
 3. Watch and listen to the final `1080p` `.mp4` via `read_file`, commit project files cleanly via `agy-node scripts/vcs.mjs commit -m "..."`, and deliver the clickable `file:///` link to the final MP4.

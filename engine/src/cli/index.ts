@@ -73,12 +73,14 @@ import {
   detectHardwareProfile,
   getVideoGenPromptPreset,
   inspectInstalledWan22Models,
+  isWan22Ti2v5bModel,
   listVideoGenPromptPresets,
   parseGpuVendorPreference,
   probeRocmRuntime,
   probeVideoGenRuntime,
   resolveVideoGenRuntimePaths,
   setupVideoGenRuntime,
+  WAN22_TI2V_5B_MODEL_ID,
   type GpuVendorPreference,
   type HardwareProfile,
   type VideoGenPromptPresetId,
@@ -278,6 +280,8 @@ export interface VideogenGenerateCommand {
   seed?: number;
   useLightningLora: boolean;
   tiledVae: boolean;
+  model?: string;
+  lowVram?: boolean;
   rifeInbetweens?: number;
   rifeModel: string;
   upscale?: UpscaleScale;
@@ -367,6 +371,8 @@ export interface RenderCommand {
   withRife?: boolean;
   fastLora?: boolean;
   autoS2V?: boolean;
+  lowVram?: boolean;
+  model?: string;
   skipLipSync: boolean;
   lipSyncBackend?: LipSyncBackendId;
   upscale?: '2x' | 'none';
@@ -517,6 +523,7 @@ const BOOLEAN_FLAGS = new Set<string>([
   'with-rife',
   'fast-lora',
   'auto-s2v',
+  'low-vram',
   'skip-lipsync',
   'dry-run',
   'fit-shots',
@@ -1029,9 +1036,15 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
 
     if (sub === 'setup') {
       const modeRaw = (getStringFlag(flags, 'mode') ?? 't2v').toLowerCase();
-      if (modeRaw !== 't2v' && modeRaw !== 'i2v' && modeRaw !== 's2v' && modeRaw !== 'all') {
+      if (
+        modeRaw !== 't2v' &&
+        modeRaw !== 'i2v' &&
+        modeRaw !== 's2v' &&
+        modeRaw !== 'ti2v-5b' &&
+        modeRaw !== 'all'
+      ) {
         throw new Error(
-          `videogen setup: --mode must be "t2v", "i2v", "s2v", or "all", received "${modeRaw}"`,
+          `videogen setup: --mode must be "t2v", "i2v", "s2v", "ti2v-5b", or "all", received "${modeRaw}"`,
         );
       }
       const saveConfig = getBooleanFlag(flags, 'save-config');
@@ -1122,8 +1135,10 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
         );
       }
 
+      const modelFlag = getStringFlag(flags, 'model');
+      const lowVramFlag = getBooleanFlag(flags, 'low-vram');
       const steps = parsePositiveIntFlag(flags, 'steps', ctx);
-      const minSteps = mode === 's2v' ? 1 : 2;
+      const minSteps = mode === 's2v' || lowVramFlag || isWan22Ti2v5bModel(modelFlag) ? 1 : 2;
       if (steps !== undefined && steps < minSteps) {
         throw new Error(`${ctx}: --steps must be an integer >= ${minSteps}, received "${steps}"`);
       }
@@ -1154,6 +1169,8 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
         seed: parseOptionalIntFlag(flags, 'seed', ctx),
         useLightningLora: !getBooleanFlag(flags, 'no-lora'),
         tiledVae: !getBooleanFlag(flags, 'no-tiled-vae'),
+        ...(modelFlag !== undefined ? { model: modelFlag } : {}),
+        ...(lowVramFlag ? { lowVram: true } : {}),
         rifeInbetweens: parseNonNegativeIntFlag(flags, 'rife-inbetweens', ctx),
         rifeModel: getStringFlag(flags, 'rife-model') ?? 'rife-v4.26',
         upscale: parseUpscaleScale(getStringFlag(flags, 'upscale'), ctx),
@@ -1460,6 +1477,8 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
     const rawLipSyncBackend = getStringFlag(flags, 'lipsync-backend');
     const lipSyncBackend = parseLipSyncBackendFlag(rawLipSyncBackend, ctx);
     const upscale = parseRenderUpscaleMode(getStringFlag(flags, 'upscale'), ctx);
+    const lowVram = getBooleanFlag(flags, 'low-vram');
+    const model = getStringFlag(flags, 'model');
 
     return {
       command: 'render',
@@ -1468,6 +1487,8 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
       withRife: getBooleanFlag(flags, 'with-rife') ? true : undefined,
       fastLora: getBooleanFlag(flags, 'fast-lora') ? true : undefined,
       autoS2V: getBooleanFlag(flags, 'auto-s2v') ? true : undefined,
+      ...(lowVram ? { lowVram: true } : {}),
+      ...(model !== undefined ? { model } : {}),
       skipLipSync: getBooleanFlag(flags, 'skip-lipsync'),
       lipSyncBackend,
       upscale,
@@ -2201,12 +2222,12 @@ export function formatCliHelp(): string {
     '  config get [--json]',
     '  config set [--runtime-dir <dir>] [--voice-cloner-dir <dir>] [--tools-dir <dir>] [--voice-cloner-repo <url>] [--json]',
     '  videogen probe [--runtime-dir <dir>] [--gpu <auto|nvidia|amd|apple|cpu>] [--json]',
-    '  videogen setup [--mode t2v|i2v|s2v|all] [--runtime-dir <dir>] [--gpu <auto|nvidia|amd|apple|cpu>] [--save-config] [--force]',
+    '  videogen setup [--mode t2v|i2v|s2v|ti2v-5b|all] [--runtime-dir <dir>] [--gpu <auto|nvidia|amd|apple|cpu>] [--save-config] [--force]',
     '  videogen presets',
-    '  videogen generate --project <name> --shot <id> --mode <t2v|i2v|s2v> [--prompt "..."] [--preset <id>]',
-    '                    [--negative "..."] [--image <path>] [--audio <path>] [--width 832] [--height 480] [--frames 49]',
-    '                    [--fps 16] [--steps 4] [--cfg 1] [--shift 5] [--seed <n>] [--no-lora]',
-    '                    [--no-tiled-vae] [--rife-inbetweens <M>] [--rife-model rife-v4.26]',
+    '  videogen generate --project <name> --shot <id> --mode <t2v|i2v|s2v> [--model wan2.2-14b-fp8|wan2.2-ti2v-5b] [--low-vram]',
+    '                    [--prompt "..."] [--preset <id>] [--negative "..."] [--image <path>] [--audio <path>]',
+    '                    [--width 832] [--height 480] [--frames 49] [--fps 16] [--steps 4] [--cfg 1] [--shift 5]',
+    '                    [--seed <n>] [--no-lora] [--no-tiled-vae] [--rife-inbetweens <M>] [--rife-model rife-v4.26]',
     '                    [--upscale 2|4] [--upscale-stage pre|post] [--export] [--resolution 720p|1080p]',
     '                    [--runtime-dir <dir>] [--comfy-url <url>]',
     '  stage-hero --prompt <text> --out <path.png> [--ref <path> [--ref <label=path> ...]]',
@@ -2220,7 +2241,7 @@ export function formatCliHelp(): string {
     '  sweep --project <name> [--shot <id>] --models rife-v4.6,rife-v4.26 --inbetweens 0,1,2,3,5',
     '        [--source-fps 5] [--loop 2] [--upscale 2] [--upscale-stage pre] [--export-quad]',
     '        [--export-fps 20,30] [--resolution 720p|1080p]',
-    '  render --project <name> --stage <draft|final> [--with-rife] [--fast-lora] [--auto-s2v] [--skip-lipsync]',
+    '  render --project <name> --stage <draft|final> [--low-vram] [--model wan2.2-ti2v-5b|wan2.2-14b-fp8] [--with-rife] [--fast-lora] [--auto-s2v] [--skip-lipsync]',
     '         [--lipsync-backend latentsync|musetalk|wan22-s2v] [--upscale 2x|none] [--out <path.mp4>]',
     '         [--dry-run] [--json]',
     '  lipsync probe [--backend latentsync|musetalk|wan22-s2v] [--runtime-dir <dir>]',
@@ -2263,6 +2284,7 @@ function logModelInspectionSummary(
     { name: 't2v', group: inspection.t2v },
     { name: 'i2v', group: inspection.i2v },
     { name: 's2v', group: inspection.s2v },
+    ...(inspection.ti2v5b ? [{ name: 'ti2v-5b', group: inspection.ti2v5b }] : []),
   ] as const;
 
   for (const { name, group } of groups) {
@@ -2284,6 +2306,9 @@ function logModelInspectionSummary(
   );
   log(
     `Base ready modes (without LoRA):    ${inspection.baseReadyModes.length > 0 ? inspection.baseReadyModes.join(', ') : 'none'}`,
+  );
+  log(
+    `Low-VRAM TI2V-5B ready (6-8 GB):    ${inspection.ti2v5bReady ? 'YES (t2v, i2v)' : 'no'}`,
   );
 }
 
@@ -2560,6 +2585,7 @@ export async function runCli(
           repoRoot,
           runtimeDir: parsed.runtimeDir,
           comfyUrl: parsed.comfyUrl,
+          lowVram: parsed.lowVram,
         });
 
       const runWithOptionalSharedServer = async <T>(fn: () => Promise<T>): Promise<T> => {
@@ -2570,6 +2596,7 @@ export async function runCli(
           return await backend.withSharedServer(fn, {
             runtimeDir: parsed.runtimeDir,
             comfyUrl: parsed.comfyUrl,
+            lowVram: parsed.lowVram,
             onProgress: (info) => log(`  [${info.phase} ${info.percent}%] ${info.message}`),
           });
         }
@@ -2670,12 +2697,24 @@ export async function runCli(
             persistedInputAudio = aud.persisted;
           }
 
-          const useLightningLora = !parsed.useLightningLora
+          const rawModel =
+            parsed.model ??
+            (parsed.lowVram && mode !== 's2v' ? WAN22_TI2V_5B_MODEL_ID : undefined) ??
+            existingVg?.model ??
+            DEFAULT_WAN22_MODEL_LABEL;
+          const useTi2v5b = mode !== 's2v' && isWan22Ti2v5bModel(rawModel);
+          const model = useTi2v5b ? WAN22_TI2V_5B_MODEL_ID : rawModel;
+
+          const useLightningLora = useTi2v5b
             ? false
-            : (existingVg?.useLightningLora ?? true);
+            : !parsed.useLightningLora
+              ? false
+              : (existingVg?.useLightningLora ?? true);
           const tiledVae = !parsed.tiledVae ? false : (existingVg?.tiledVae ?? true);
           const inheritExistingSampling =
-            existingVg !== undefined && (existingVg.useLightningLora ?? true) === useLightningLora;
+            existingVg !== undefined &&
+            (existingVg.useLightningLora ?? true) === useLightningLora &&
+            isWan22Ti2v5bModel(existingVg.model) === useTi2v5b;
           const width = parsed.width ?? existingVg?.width ?? preset?.defaultWidth ?? WAN_DEFAULT_WIDTH;
           const height =
             parsed.height ?? existingVg?.height ?? preset?.defaultHeight ?? WAN_DEFAULT_HEIGHT;
@@ -2690,18 +2729,22 @@ export async function runCli(
           const steps =
             parsed.steps ??
             (inheritExistingSampling ? existingVg.steps : undefined) ??
-            (useLightningLora ? 4 : 20);
+            (useTi2v5b ? 20 : useLightningLora ? 4 : 20);
           const cfg =
             parsed.cfg ??
             (inheritExistingSampling ? existingVg.cfg : undefined) ??
-            (useLightningLora ? 1.0 : 3.5);
+            (useTi2v5b ? 5.0 : useLightningLora ? 1.0 : 3.5);
           const shift =
             parsed.shift ??
             (inheritExistingSampling ? existingVg.shift : undefined) ??
-            (useLightningLora ? 5.0 : 8.0);
+            (useTi2v5b ? 8.0 : useLightningLora ? 5.0 : 8.0);
           const seed = parsed.seed ?? existingVg?.seed;
-          const model = existingVg?.model ?? DEFAULT_WAN22_MODEL_LABEL;
           const backendId = existingVg?.backend ?? 'comfyui-wan22';
+
+          if (useTi2v5b) {
+            resolvedEndImage = undefined;
+            persistedEndImage = undefined;
+          }
 
           const videoGenConfig: VideoGenConfig = {
             enabled: true,
@@ -2733,9 +2776,9 @@ export async function runCli(
           const batchPrefix =
             targetShotIds.length > 1 ? `[${shotIndex + 1}/${targetShotIds.length}] ` : '';
           log(
-            `${batchPrefix}Generating Wan 2.2 ${mode.toUpperCase()} for "${parsed.project}/${targetShotId}" ` +
+            `${batchPrefix}Generating Wan 2.2 ${useTi2v5b ? `TI2V-5B (${mode.toUpperCase()})` : mode.toUpperCase()} for "${parsed.project}/${targetShotId}" ` +
               `(${width}x${height}, ${frames}f @ ${fps} FPS, steps=${steps}, cfg=${cfg}, shift=${shift}, ` +
-              `lora=${useLightningLora ? 'on' : 'off'}, tiledVae=${tiledVae ? 'on' : 'off'}${audioLogSuffix})...`,
+              `lora=${useLightningLora ? 'on' : 'off'}, tiledVae=${tiledVae ? 'on' : 'off'}${parsed.lowVram ? ', lowVram=on' : ''}${audioLogSuffix})...`,
           );
 
           const vgResult = await backend.generate({
@@ -2745,6 +2788,7 @@ export async function runCli(
             outputDir: framesOutDir,
             runtimeDir: parsed.runtimeDir,
             comfyUrl: parsed.comfyUrl,
+            ...(parsed.lowVram ? { lowVram: true } : {}),
             onProgress: (info) => log(`  [${info.phase} ${info.percent}%] ${info.message}`),
           });
 
@@ -3663,6 +3707,8 @@ export async function runCli(
         ...(parsed.withRife !== undefined ? { withRife: parsed.withRife } : {}),
         ...(parsed.upscale === 'none' ? { skipUpscale: true } : {}),
         ...(parsed.autoS2V ? { autoS2VForDialogue: true } : {}),
+        ...(parsed.lowVram ? { lowVram: true } : {}),
+        ...(parsed.model ? { videoGenModel: parsed.model } : {}),
       };
 
       const stagedManifest = applyRenderPresetToManifest(
@@ -3963,7 +4009,7 @@ export async function runCli(
         log(`Starting two-stage render: project="${parsed.project}" | stage=${parsed.stage} (${preset.label})`);
       }
 
-      // Stage 1: Sequential Wan 2.2 VideoGen (16 GB VRAM safety — never run GPU jobs in parallel)
+      // Stage 1: Sequential Wan 2.2 VideoGen (VRAM safety — never run GPU jobs in parallel)
       if (videoGenShots.length > 0) {
         const backend =
           options.videoGenBackend ??
@@ -3971,6 +4017,7 @@ export async function runCli(
             repoRoot,
             runtimeDir: parsed.runtimeDir,
             comfyUrl: parsed.comfyUrl,
+            lowVram: parsed.lowVram,
             promptTimeoutMs: parsed.stage === 'final' ? 60 * 60 * 1_000 : 30 * 60 * 1_000,
           });
 
@@ -4024,6 +4071,7 @@ export async function runCli(
               outputDir: framesOutDir,
               runtimeDir: parsed.runtimeDir,
               comfyUrl: parsed.comfyUrl,
+              ...(parsed.lowVram ? { lowVram: true } : {}),
               onProgress: parsed.json
                 ? undefined
                 : (info) => log(`  [${info.phase} ${info.percent}%] ${info.message}`),
@@ -4045,6 +4093,7 @@ export async function runCli(
           await backend.withSharedServer(runRenderVideoGenShots, {
             runtimeDir: parsed.runtimeDir,
             comfyUrl: parsed.comfyUrl,
+            lowVram: parsed.lowVram,
             onProgress: parsed.json
               ? undefined
               : (info) => log(`  [${info.phase} ${info.percent}%] ${info.message}`),
@@ -4329,7 +4378,7 @@ export async function runCli(
       }
 
       log(`Frame-Gen Studio Doctor (${report.platform}/${report.arch}, Node ${report.nodeVersion}${report.runningUnderAgyNode ? ' via agy-node' : ''})`);
-      log(`  GPU Hardware:  ${report.hardware.vendor} (${report.hardware.backend.toUpperCase()})${report.hardware.gpuName ? ` — ${report.hardware.gpuName}` : ''}`);
+      log(`  GPU Hardware:  ${report.hardware.vendor} (${report.hardware.backend.toUpperCase()})${report.hardware.gpuName ? ` — ${report.hardware.gpuName}` : ''} | System RAM: ${report.systemRamGb} GB${report.recommendLowVramMode ? ' [Low-VRAM TI2V-5B Recommended]' : ''}`);
       log(`  Runtime Dir:   ${report.paths.runtimeDir}${report.disk.availableGb !== undefined ? ` (${report.disk.availableGb} GB free)` : ''}`);
       log(`  Tools Dir:     ${report.paths.toolsDir}`);
       log(`  Config File:   ${report.paths.configPath}`);
@@ -4344,7 +4393,7 @@ export async function runCli(
       );
       log(
         `  VideoGen:      ComfyUI=${report.videoGen.comfyInstalled} | PyTorchGPU=${report.videoGen.torchGpuReady} | ` +
-          `shared=${report.videoGen.models.sharedReady} | i2v=${report.videoGen.models.i2vReady} | ` +
+          `shared=${report.videoGen.models.sharedReady} | ti2v-5b=${report.videoGen.models.ti2v5bReady} | i2v=${report.videoGen.models.i2vReady} | ` +
           `t2v=${report.videoGen.models.t2vReady} | s2v=${report.videoGen.models.s2vReady}`,
       );
       log(
@@ -4352,7 +4401,7 @@ export async function runCli(
           `GEMINI_API_KEY=${report.voice.geminiApiKeyConfigured ? 'configured' : 'not set'}`,
       );
       log(
-        `  Tiers Ready:   Lite=${report.tiers.liteReady} | Standard-I2V=${report.tiers.standardI2vReady} | Full-Cinema=${report.tiers.fullCinemaReady}`,
+        `  Tiers Ready:   Lite=${report.tiers.liteReady} | Low-VRAM-5B=${report.tiers.lowVram5bReady} | Standard-I2V=${report.tiers.standardI2vReady} | Full-Cinema=${report.tiers.fullCinemaReady}`,
       );
       if (report.nextSteps.length > 0) {
         log('  Next Steps:');
